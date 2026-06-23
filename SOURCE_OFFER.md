@@ -59,7 +59,11 @@ Users may replace `libmpv-2.dll` in the application directory with an ABI-compat
 
 ## NDI runtime
 
-The standard public package does not include NDI runtime libraries. WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output is enabled. A separate NDI-enabled package that bundles NDI runtime files must follow the NDI SDK/runtime redistribution terms and include the applicable NDI license material from the SDK.
+The standard public package does not include NDI runtime libraries. WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output is enabled.
+
+A separate NDI-enabled package may bundle `Processing.NDI.Lib.x64.dll` from the NDI SDK `Bin/x64` directory when the package follows the NDI SDK License Agreement and SDK Documentation distribution requirements. That package must include the adjacent `Processing.NDI.Lib.Licenses.txt` file and the NDI SDK License Agreement supplied with the SDK/runtime under `licenses/NDI/`.
+
+NDI® is a registered trademark of Vizrt NDI AB.
 
 NDI SDK information: <https://ndi.video/for-developers/ndi-sdk/>
 

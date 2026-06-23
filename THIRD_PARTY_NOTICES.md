@@ -31,6 +31,8 @@ The standard public binary package does not include:
 - Local development FFmpeg command-line binaries unless the release explicitly includes matching FFmpeg license and source materials
 - NDI runtime libraries, unless a separate NDI-enabled package is prepared under the NDI SDK/runtime redistribution terms
 
+A separate NDI-enabled package may include `Processing.NDI.Lib.x64.dll`, the adjacent `Processing.NDI.Lib.Licenses.txt`, and the NDI SDK License Agreement supplied with the SDK/runtime.
+
 ## Included third-party components
 
 | Component | Files / usage | License notice |
@@ -55,4 +57,4 @@ Qt license information:
 
 ## Trademarks
 
-Qt, FFmpeg, mpv, yt-dlp, NDI, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.
+Qt, FFmpeg, mpv, yt-dlp, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. NDI® is a registered trademark of Vizrt NDI AB. Their inclusion here is only to identify interoperability or bundled runtime components.

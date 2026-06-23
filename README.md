@@ -39,7 +39,7 @@ windeployqt --compiler-runtime --force build\WebFrameBridge.exe
 - [使い方](docs/usage.md): GUI操作、OBS受信、CLI例、トラブルシュート
 - [ビルドと依存関係](docs/build.md): Qt/ffmpeg/NDI/Spout2の導入、CMakeオプション、デプロイ
 - [公開パッケージ方針](docs/public-release.md): release assetに含めるruntimeとライセンス文書
-- [MVPステータス](docs/mvp-status.md): 実装済み、既知の制限、次にやること
+- [開発状況](docs/mvp-status.md): 実装済み、既知の制限、次にやること
 - [Third-party notices](THIRD_PARTY_NOTICES.md): 配布物に同梱する正式なthird-party notice
 - [Source offer](SOURCE_OFFER.md): LGPL/GPL系コンポーネントのsource/relinking情報
 
@@ -87,13 +87,13 @@ Previewのみ:
 - ffmpegはホバーサムネイル生成と旧キャプチャ実装に残っていますが、通常のPreview/NDI/Spout2映像送出の主経路では使いません。
 - インストーラや配布パッケージは未実装です。
 
-## 公開配布時の注意
+## 公開配布時のライセンスについて
 
 WebFrameBridge本体はApache-2.0です。標準のpublic binary packageには [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、[SOURCE_OFFER.md](SOURCE_OFFER.md)、`licenses/` を同梱します。ローカルのビルドディレクトリはそのまま公開配布物にしません。FFmpeg command-line executableとNDI runtime DLLは、標準公開パッケージには含めない方針です。
 
 アプリ内では `Help` > `Licenses...` からWebFrameBridge本体のライセンス本文、third-party notices、source offer、各ライセンス本文を確認できます。
 
-## 開発確認
+## ビルドの確認
 
 SDKなし構成:
 

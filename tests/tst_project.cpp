@@ -284,6 +284,7 @@ private slots:
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("Qt")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("ffmpeg")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI® is a registered trademark of Vizrt NDI AB")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("Spout2")));
         QVERIFY(!thirdPartyNotices.contains(QStringLiteral("ライセンスメモ")));
 
@@ -296,6 +297,10 @@ private slots:
 
         const QString spoutLicense = LicenseDialog::bundledLicenseText(QStringLiteral("Spout2-BSD-2-Clause.txt"));
         QVERIFY(spoutLicense.contains(QStringLiteral("BSD 2-Clause License")));
+
+        const QString ndiNotice = LicenseDialog::bundledLicenseText(QStringLiteral("NDI-Runtime-Notice.txt"));
+        QVERIFY(ndiNotice.contains(QStringLiteral("Processing.NDI.Lib.Licenses.txt")));
+        QVERIFY(ndiNotice.contains(QStringLiteral("NDI® is a registered trademark of Vizrt NDI AB")));
     }
 
     void localAudioOutputScalesFloatFrames()

@@ -53,6 +53,8 @@ Linux/macOSでSpout2を選んだ場合、アプリは警告を出してクラッ
 
 ### NDI
 
+NDIを選択する場合は、NDI/Vizrtの技術を使用します。NDI情報とruntime/toolsは <https://ndi.video/> を参照してください。`NDI® is a registered trademark of Vizrt NDI AB`。
+
 1. WebFrameBridgeで `Output` を `NDI` または `NDI + Spout2` にします。
 2. `Name` にOBSで見つけやすい名前を入れます。
 3. `Load` して `Play` します。

@@ -49,7 +49,15 @@ FFmpeg CLI同梱版を別途出す場合は、そのrelease asset内で次を明
 
 標準公開パッケージにはNDI runtime DLLを含めません。NDI出力を使うユーザーは、NDI/Vizrtが提供するruntimeまたはtoolsを別途インストールします。
 
-NDI runtime同梱版を別途出す場合は、NDI SDK/runtimeの再配布条件に従い、SDKに含まれるライセンス文書をrelease assetへ含めます。
+NDI runtime同梱版を別途出す場合は、NDI SDK/runtimeの再配布条件に従い、SDKに含まれるライセンス文書をrelease assetへ含めます。NDI Toolsは含めません。
+
+NDI runtime同梱版には次を追加します。
+
+- `Processing.NDI.Lib.x64.dll`
+- `Processing.NDI.Lib.Licenses.txt`
+- `licenses/NDI/NDI SDK License Agreement.pdf`
+
+NDI runtime同梱版のアプリUI、Webサイト、ドキュメントでは <https://ndi.video/> へのリンクをNDI使用箇所の近くに置き、`NDI® is a registered trademark of Vizrt NDI AB` を表示します。公開前に利用可能なNDI SDK最新版を確認し、product releaseで使うSDKが30日以内の要件を満たすか確認します。
 
 ## libmpvの扱い
 
