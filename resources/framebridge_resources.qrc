@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/framebridge/licenses">
+        <file alias="LICENSE">../LICENSE</file>
+        <file alias="THIRD_PARTY_NOTICES.md">../THIRD_PARTY_NOTICES.md</file>
+        <file alias="SOURCE_OFFER.md">../SOURCE_OFFER.md</file>
+        <file alias="Apache-2.0.txt">../licenses/Apache-2.0.txt</file>
+        <file alias="LGPL-3.0.txt">../licenses/LGPL-3.0.txt</file>
+        <file alias="GPL-3.0.txt">../licenses/GPL-3.0.txt</file>
+        <file alias="LGPL-2.1.txt">../licenses/LGPL-2.1.txt</file>
+        <file alias="GPL-2.0.txt">../licenses/GPL-2.0.txt</file>
+        <file alias="GCC-Runtime-Library-Exception-3.1.txt">../licenses/GCC-Runtime-Library-Exception-3.1.txt</file>
+        <file alias="MinGW-w64-runtime.txt">../licenses/MinGW-w64-runtime.txt</file>
+        <file alias="Spout2-BSD-2-Clause.txt">../licenses/Spout2-BSD-2-Clause.txt</file>
+        <file alias="Unlicense.txt">../licenses/Unlicense.txt</file>
+        <file alias="NDI-Runtime-Notice.txt">../licenses/NDI-Runtime-Notice.txt</file>
+    </qresource>
+</RCC>

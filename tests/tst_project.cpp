@@ -1,0 +1,426 @@
+#include "framebridge/CommandLineOptions.h"
+#include "framebridge/ConfigStore.h"
+#include "framebridge/FfmpegPlaybackController.h"
+#include "framebridge/LicenseDialog.h"
+#include "framebridge/LocalAudioOutput.h"
+#include "framebridge/OutputManager.h"
+#include "framebridge/AudioVideoSynchronizer.h"
+#include "framebridge/YoutubeResolverOptions.h"
+
+#include <QFile>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <cstring>
+
+using namespace framebridge;
+
+class ProjectTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void versionMacroIsDefined()
+    {
+        QVERIFY(!QStringLiteral(FRAMEBRIDGE_VERSION).isEmpty());
+    }
+
+    void commandLineParsesAllOptions()
+    {
+        QString error;
+        const CommandLineParseResult result = parseCommandLine({
+            QStringLiteral("WebFrameBridge"),
+            QStringLiteral("--url"),
+            QStringLiteral("https://example.com/live.m3u8"),
+            QStringLiteral("--name"),
+            QStringLiteral("Program"),
+            QStringLiteral("--output"),
+            QStringLiteral("ndi"),
+            QStringLiteral("--width"),
+            QStringLiteral("1280"),
+            QStringLiteral("--height"),
+            QStringLiteral("720"),
+            QStringLiteral("--fps"),
+            QStringLiteral("59.94"),
+            QStringLiteral("--autoplay"),
+            QStringLiteral("--loop"),
+            QStringLiteral("--audio"),
+            QStringLiteral("off"),
+        }, &error);
+
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+
+        AppOptions options = defaultAppOptions();
+        result.overrides.apply(options);
+
+        QCOMPARE(options.url, QStringLiteral("https://example.com/live.m3u8"));
+        QCOMPARE(options.sourceName, QStringLiteral("Program"));
+        QCOMPARE(static_cast<int>(options.outputType), static_cast<int>(OutputType::Ndi));
+        QCOMPARE(options.width, 1280);
+        QCOMPARE(options.height, 720);
+        QVERIFY(qAbs(options.fps - 59.94) < 0.0001);
+        QVERIFY(options.autoplay);
+        QVERIFY(options.loop);
+        QVERIFY(!options.audioEnabled);
+    }
+
+    void commandLineParsesCombinedOutput()
+    {
+        QString error;
+        const CommandLineParseResult result = parseCommandLine({
+            QStringLiteral("WebFrameBridge"),
+            QStringLiteral("--output"),
+            QStringLiteral("ndi-spout"),
+        }, &error);
+
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+
+        AppOptions options = defaultAppOptions();
+        result.overrides.apply(options);
+
+        QCOMPARE(static_cast<int>(options.outputType), static_cast<int>(OutputType::NdiAndSpout));
+        QCOMPARE(outputTypeToString(options.outputType), QStringLiteral("ndi-spout"));
+        QCOMPARE(outputTypeToDisplayName(options.outputType), QStringLiteral("NDI + Spout2"));
+    }
+
+    void commandLineRejectsInvalidOutput()
+    {
+        QString error;
+        parseCommandLine({
+            QStringLiteral("WebFrameBridge"),
+            QStringLiteral("--output"),
+            QStringLiteral("invalid"),
+        }, &error);
+
+        QVERIFY(error.contains(QStringLiteral("--output")));
+    }
+
+    void configRoundTripsJson()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        ConfigStore store(dir.filePath(QStringLiteral("settings.json")));
+        AppOptions options = defaultAppOptions();
+        options.url = QStringLiteral("https://example.com/video.mp4");
+        options.sourceName = QStringLiteral("Stage");
+        options.outputType = OutputType::NdiAndSpout;
+        options.width = 3840;
+        options.height = 2160;
+        options.fps = 60.0;
+        options.autoplay = true;
+        options.loop = true;
+        options.audioEnabled = false;
+
+        QString error;
+        QVERIFY2(store.save(options, &error), qPrintable(error));
+
+        const AppOptions loaded = store.load(defaultAppOptions(), &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(loaded.url, options.url);
+        QCOMPARE(loaded.sourceName, options.sourceName);
+        QCOMPARE(static_cast<int>(loaded.outputType), static_cast<int>(options.outputType));
+        QCOMPARE(loaded.width, options.width);
+        QCOMPARE(loaded.height, options.height);
+        QVERIFY(qAbs(loaded.fps - options.fps) < 0.0001);
+        QCOMPARE(loaded.autoplay, options.autoplay);
+        QCOMPARE(loaded.loop, options.loop);
+        QCOMPARE(loaded.audioEnabled, options.audioEnabled);
+    }
+
+    void configInvalidJsonReturnsFallbackAndError()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString path = dir.filePath(QStringLiteral("settings.json"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(file.write(QByteArrayLiteral("{ invalid json")) > 0);
+        file.close();
+
+        ConfigStore store(path);
+        AppOptions fallback = defaultAppOptions();
+        fallback.sourceName = QStringLiteral("FallbackName");
+
+        QString error;
+        const AppOptions loaded = store.load(fallback, &error);
+        QVERIFY(error.contains(QStringLiteral("Invalid settings JSON")));
+        QCOMPARE(loaded.sourceName, fallback.sourceName);
+    }
+
+    void ffmpegPlaybackControllerStoresNormalizedOptions()
+    {
+        FfmpegPlaybackController controller;
+        FfmpegPlaybackOptions options;
+        options.width = -1;
+        options.height = 0;
+        options.fps = -10.0;
+        options.loop = true;
+        options.audioEnabled = false;
+        options.audioSampleRate = 0;
+        options.audioChannels = -2;
+
+        QVERIFY(controller.load(QStringLiteral(" https://example.com/video.mp4 "), options));
+        QVERIFY(controller.isLoaded());
+        QVERIFY(!controller.isPlaying());
+
+        const FfmpegPlaybackOptions loaded = controller.options();
+        QCOMPARE(loaded.url, QStringLiteral("https://example.com/video.mp4"));
+        QCOMPARE(loaded.width, 1);
+        QCOMPARE(loaded.height, 1);
+        QVERIFY(qAbs(loaded.fps - 30.0) < 0.0001);
+        QVERIFY(loaded.loop);
+        QVERIFY(!loaded.audioEnabled);
+        QCOMPARE(loaded.audioSampleRate, 1);
+        QCOMPARE(loaded.audioChannels, 1);
+
+        controller.setFormat(1280, 720, 59.94);
+        controller.setLoop(false);
+        controller.setAudioEnabled(true);
+        QVERIFY(controller.seek(12.5));
+
+        const FfmpegPlaybackOptions updated = controller.options();
+        QCOMPARE(updated.width, 1280);
+        QCOMPARE(updated.height, 720);
+        QVERIFY(qAbs(updated.fps - 59.94) < 0.0001);
+        QVERIFY(!updated.loop);
+        QVERIFY(updated.audioEnabled);
+        QVERIFY(qAbs(controller.currentPositionSeconds() - 12.5) < 0.0001);
+    }
+
+    void ffmpegPlaybackControllerTracksManualSeekPosition()
+    {
+        FfmpegPlaybackController controller;
+        QVERIFY(!controller.seek(4.0));
+
+        FfmpegPlaybackOptions options;
+        options.audioEnabled = false;
+        QVERIFY(controller.load(QStringLiteral("https://example.com/video.mp4"), options));
+        QCOMPARE(controller.durationSeconds(), 0.0);
+
+        QSignalSpy positionSpy(&controller, &FfmpegPlaybackController::positionChanged);
+        QVERIFY(controller.seek(4.25));
+        QVERIFY(qAbs(controller.currentPositionSeconds() - 4.25) < 0.0001);
+
+        controller.stop();
+        QCOMPARE(controller.currentPositionSeconds(), 0.0);
+        QVERIFY(positionSpy.count() >= 2);
+    }
+
+    void audioVideoSynchronizerHoldsAudioUntilVideoCatchesUp()
+    {
+        AudioVideoSynchronizer synchronizer;
+        synchronizer.reset(true);
+
+        AudioFrame firstAudio;
+        firstAudio.ptsUsec = 0;
+        AudioFrame secondAudio;
+        secondAudio.ptsUsec = AudioVideoSynchronizer::AudioLeadUsec + 1;
+
+        QVERIFY(synchronizer.submitAudioFrame(firstAudio).isEmpty());
+        QVERIFY(synchronizer.submitAudioFrame(secondAudio).isEmpty());
+        QCOMPARE(synchronizer.pendingAudioFrameCount(), 2);
+
+        VideoFrame firstVideo;
+        firstVideo.ptsUsec = 0;
+        const QList<AudioFrame> firstReady = synchronizer.submitVideoFrame(firstVideo);
+        QCOMPARE(firstReady.size(), 1);
+        QCOMPARE(firstReady.first().ptsUsec, firstAudio.ptsUsec);
+        QCOMPARE(synchronizer.pendingAudioFrameCount(), 1);
+
+        VideoFrame secondVideo;
+        secondVideo.ptsUsec = 1;
+        const QList<AudioFrame> secondReady = synchronizer.submitVideoFrame(secondVideo);
+        QCOMPARE(secondReady.size(), 1);
+        QCOMPARE(secondReady.first().ptsUsec, secondAudio.ptsUsec);
+        QCOMPARE(synchronizer.pendingAudioFrameCount(), 0);
+    }
+
+    void audioVideoSynchronizerPassesAudioThroughWhenDisabled()
+    {
+        AudioVideoSynchronizer synchronizer;
+        synchronizer.reset(false);
+
+        AudioFrame audio;
+        audio.ptsUsec = 1234;
+        const QList<AudioFrame> ready = synchronizer.submitAudioFrame(audio);
+        QCOMPARE(ready.size(), 1);
+        QCOMPARE(ready.first().ptsUsec, audio.ptsUsec);
+        QCOMPARE(synchronizer.pendingAudioFrameCount(), 0);
+    }
+
+    void youtubeResolverOptionsUseNoCookieRetriesAndEnvOverride()
+    {
+        const QByteArray previous = qgetenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS");
+        qunsetenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS");
+
+        const QStringList attempts = youtubeExtractorArgAttempts();
+        QVERIFY(attempts.size() > 1);
+        QVERIFY(attempts.first().contains(QStringLiteral("youtube:player_client=")));
+
+        const QStringList arguments = youtubeNoCookieArguments(attempts.first());
+        QVERIFY(arguments.contains(QStringLiteral("--no-cookies")));
+        QVERIFY(arguments.contains(QStringLiteral("--no-cookies-from-browser")));
+        QVERIFY(arguments.contains(QStringLiteral("--extractor-args")));
+        QVERIFY(youtubeErrorLooksRetryableNoCookie(QStringLiteral("Sign in to confirm you're not a bot.")));
+
+        qputenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS", "youtube:player_client=testclient");
+        QCOMPARE(youtubeExtractorArgAttempts(), QStringList({ QStringLiteral("youtube:player_client=testclient") }));
+
+        if (previous.isNull()) {
+            qunsetenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS");
+        } else {
+            qputenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS", previous);
+        }
+    }
+
+    void licenseResourcesAreEmbedded()
+    {
+        const QString applicationLicense = LicenseDialog::applicationLicenseText();
+        QVERIFY(applicationLicense.contains(QStringLiteral("Apache License")));
+        QVERIFY(applicationLicense.contains(QStringLiteral("Version 2.0")));
+
+        const QString thirdPartyNotices = LicenseDialog::thirdPartyNoticesText();
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("Qt")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("ffmpeg")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("Spout2")));
+        QVERIFY(!thirdPartyNotices.contains(QStringLiteral("ライセンスメモ")));
+
+        const QString sourceOffer = LicenseDialog::sourceOfferText();
+        QVERIFY(sourceOffer.contains(QStringLiteral("Source code")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("Qt 6.8.3")));
+
+        const QString lgpl3 = LicenseDialog::bundledLicenseText(QStringLiteral("LGPL-3.0.txt"));
+        QVERIFY(lgpl3.contains(QStringLiteral("GNU LESSER GENERAL PUBLIC LICENSE")));
+
+        const QString spoutLicense = LicenseDialog::bundledLicenseText(QStringLiteral("Spout2-BSD-2-Clause.txt"));
+        QVERIFY(spoutLicense.contains(QStringLiteral("BSD 2-Clause License")));
+    }
+
+    void localAudioOutputScalesFloatFrames()
+    {
+        AudioFrame frame;
+        frame.sampleRate = 48000;
+        frame.channels = 2;
+        const float samples[] = {1.0F, -0.5F, 0.25F, -0.125F};
+        frame.interleavedFloat32.resize(static_cast<int>(sizeof(samples)));
+        std::memcpy(frame.interleavedFloat32.data(), samples, sizeof(samples));
+
+        const AudioFrame halfVolume = LocalAudioOutput::scaledFrame(frame, 50, false);
+        const float* halfSamples = reinterpret_cast<const float*>(halfVolume.interleavedFloat32.constData());
+        QCOMPARE(halfSamples[0], 0.5F);
+        QCOMPARE(halfSamples[1], -0.25F);
+        QCOMPARE(halfSamples[2], 0.125F);
+        QCOMPARE(halfSamples[3], -0.0625F);
+
+        const AudioFrame muted = LocalAudioOutput::scaledFrame(frame, 100, true);
+        const float* mutedSamples = reinterpret_cast<const float*>(muted.interleavedFloat32.constData());
+        QCOMPARE(mutedSamples[0], 0.0F);
+        QCOMPARE(mutedSamples[1], 0.0F);
+        QCOMPARE(mutedSamples[2], 0.0F);
+        QCOMPARE(mutedSamples[3], 0.0F);
+    }
+
+    void outputManagerDeduplicatesSourceNames()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("Program");
+
+        OutputManager first(nullptr, dir.path());
+        const OutputStartResult firstResult = first.start(OutputType::Preview, config);
+        QVERIFY(firstResult.started);
+        QCOMPARE(firstResult.sourceName, QStringLiteral("Program"));
+
+        OutputManager second(nullptr, dir.path());
+        const OutputStartResult secondResult = second.start(OutputType::Preview, config);
+        QVERIFY(secondResult.started);
+        QCOMPARE(secondResult.sourceName, QStringLiteral("Program-2"));
+    }
+
+    void outputManagerKeepsDistinctSanitizedLockNames()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig spaceConfig;
+        spaceConfig.sourceName = QStringLiteral("Program 1");
+
+        OutputManager first(nullptr, dir.path());
+        const OutputStartResult firstResult = first.start(OutputType::Preview, spaceConfig);
+        QVERIFY(firstResult.started);
+        QCOMPARE(firstResult.sourceName, QStringLiteral("Program 1"));
+
+        OutputConfig underscoreConfig;
+        underscoreConfig.sourceName = QStringLiteral("Program_1");
+
+        OutputManager second(nullptr, dir.path());
+        const OutputStartResult secondResult = second.start(OutputType::Preview, underscoreConfig);
+        QVERIFY(secondResult.started);
+        QCOMPARE(secondResult.sourceName, QStringLiteral("Program_1"));
+    }
+
+    void spoutSelectionIsSafeOnEveryOs()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("SpoutTest");
+
+        OutputManager manager(nullptr, dir.path());
+        const OutputStartResult result = manager.start(OutputType::Spout, config);
+
+#if defined(Q_OS_WIN)
+        QCOMPARE(static_cast<int>(result.requestedType), static_cast<int>(OutputType::Spout));
+#if FRAMEBRIDGE_WITH_SPOUT2
+        QVERIFY(result.started || !result.warnings.isEmpty());
+#else
+        QVERIFY(result.started);
+#endif
+#else
+        QVERIFY(result.started);
+        QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::Preview));
+        QVERIFY(!result.warnings.isEmpty());
+#endif
+    }
+
+    void outputManagerCanSelectNdiAndSpoutTogether()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("BothOutputs");
+
+        OutputManager manager(nullptr, dir.path());
+        const OutputStartResult result = manager.start(OutputType::NdiAndSpout, config);
+
+        QCOMPARE(static_cast<int>(result.requestedType), static_cast<int>(OutputType::NdiAndSpout));
+#if defined(Q_OS_WIN) && !FRAMEBRIDGE_WITH_NDI && !FRAMEBRIDGE_WITH_SPOUT2
+        QVERIFY(result.started);
+        QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::NdiAndSpout));
+        QVERIFY(manager.activeSink() != nullptr);
+#else
+        QVERIFY(result.started || !result.warnings.isEmpty());
+        if (result.started) {
+#if defined(Q_OS_WIN)
+            QVERIFY(result.effectiveType == OutputType::NdiAndSpout
+                || result.effectiveType == OutputType::Ndi
+                || result.effectiveType == OutputType::Spout);
+#else
+            QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::Ndi));
+            QVERIFY(!result.warnings.isEmpty());
+#endif
+            QVERIFY(manager.activeSink() != nullptr);
+        }
+#endif
+    }
+};
+
+QTEST_GUILESS_MAIN(ProjectTests)
+
+#include "tst_project.moc"
