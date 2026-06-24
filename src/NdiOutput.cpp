@@ -64,18 +64,13 @@ QStringList ndiLibraryCandidates()
 {
     QStringList candidates;
     appendAbsoluteLibrary(candidates, qEnvironmentVariable("FRAMEBRIDGE_NDI_RUNTIME"));
-#ifdef FRAMEBRIDGE_NDI_ROOT_HINT
-    appendLibraryDirectory(candidates, QStringLiteral(FRAMEBRIDGE_NDI_ROOT_HINT));
-#endif
+    appendLibraryDirectory(candidates, QCoreApplication::applicationDirPath());
     appendLibraryDirectory(candidates, qEnvironmentVariable("FRAMEBRIDGE_NDI_ROOT"));
     appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_ROOT"));
     appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_SDK_DIR"));
     appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_SDK"));
 
     const QStringList roots = {
-#ifdef FRAMEBRIDGE_NDI_ROOT_HINT
-        QStringLiteral(FRAMEBRIDGE_NDI_ROOT_HINT),
-#endif
         qEnvironmentVariable("FRAMEBRIDGE_NDI_ROOT"),
         qEnvironmentVariable("NDI_ROOT"),
         qEnvironmentVariable("NDI_SDK_DIR"),
@@ -87,7 +82,6 @@ QStringList ndiLibraryCandidates()
         appendLibraryDirectory(candidates, QDir(root).filePath(QStringLiteral("Redist")));
     }
 
-    appendLibraryDirectory(candidates, QCoreApplication::applicationDirPath());
     candidates.append(QStringLiteral("Processing.NDI.Lib.x64"));
     candidates.append(QStringLiteral("Processing.NDI.Lib.x86"));
     candidates.append(QStringLiteral("ndi"));

@@ -62,8 +62,18 @@ bool processIsRunning(qint64 processId)
 
     DWORD exitCode = 0;
     const bool queried = GetExitCodeProcess(process, &exitCode);
+    bool stillCurrentApp = true;
+    if (queried && exitCode == STILL_ACTIVE) {
+        wchar_t imagePath[MAX_PATH] = {};
+        DWORD imagePathSize = MAX_PATH;
+        if (QueryFullProcessImageNameW(process, 0, imagePath, &imagePathSize)) {
+            const QString runningFileName = QFileInfo(QString::fromWCharArray(imagePath, imagePathSize)).fileName();
+            const QString currentFileName = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+            stillCurrentApp = runningFileName.compare(currentFileName, Qt::CaseInsensitive) == 0;
+        }
+    }
     CloseHandle(process);
-    return !queried || exitCode == STILL_ACTIVE;
+    return !queried || (exitCode == STILL_ACTIVE && stillCurrentApp);
 #else
     if (::kill(static_cast<pid_t>(processId), 0) == 0) {
         return true;
@@ -378,11 +388,12 @@ std::unique_ptr<IOutputSink> OutputManager::createSink(OutputType type, OutputTy
 
 QString OutputManager::reserveUniqueSourceName(const QString& requestedName)
 {
+    const QString baseName = sanitizeSourceName(requestedName);
     if (!QDir().mkpath(m_lockDirectory)) {
-        return QString();
+        Logger::instance().warning(QStringLiteral("Output source lock directory is unavailable; using unreserved source name: %1").arg(baseName));
+        return baseName;
     }
 
-    const QString baseName = sanitizeSourceName(requestedName);
     for (int index = 1; index < 10000; ++index) {
         const QString candidate = index == 1
             ? baseName
@@ -403,7 +414,8 @@ QString OutputManager::reserveUniqueSourceName(const QString& requestedName)
     auto lock = std::make_unique<QLockFile>(fallbackLockFilePath);
     lock->setStaleLockTime(0);
     if (!lock->tryLock(0)) {
-        return QString();
+        Logger::instance().warning(QStringLiteral("Output source name lock could not be reserved; using unreserved source name: %1").arg(fallback));
+        return fallback;
     }
     m_sourceLock = std::move(lock);
     return fallback;

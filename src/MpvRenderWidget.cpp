@@ -383,46 +383,64 @@ void MpvRenderWidget::releaseExternalOutputResources()
 void MpvRenderWidget::setVolume(int volume)
 {
     m_volume = std::clamp(volume, 0, 100);
-    setDoubleProperty("volume", static_cast<double>(m_volume));
+    if (m_mpvInitialized) {
+        setDoubleProperty("volume", static_cast<double>(m_volume));
+    }
 }
 
 void MpvRenderWidget::setMuted(bool muted)
 {
     m_muted = muted;
-    setFlagProperty("mute", m_muted || !m_audioEnabled);
+    if (m_mpvInitialized) {
+        setFlagProperty("mute", m_muted || !m_audioEnabled);
+    }
 }
 
 void MpvRenderWidget::setAudioEnabled(bool enabled)
 {
     m_audioEnabled = enabled;
-    setFlagProperty("mute", m_muted || !m_audioEnabled);
+    if (m_mpvInitialized) {
+        setFlagProperty("mute", m_muted || !m_audioEnabled);
+    }
 }
 
 void MpvRenderWidget::setLooping(bool looping)
 {
-    setStringProperty("loop-file", looping ? QByteArrayLiteral("inf") : QByteArrayLiteral("no"));
+    m_looping = looping;
+    if (m_mpvInitialized) {
+        setStringProperty("loop-file", looping ? QByteArrayLiteral("inf") : QByteArrayLiteral("no"));
+    }
 }
 
 void MpvRenderWidget::initializeGL()
 {
     m_glInitialized = true;
-    ensureRenderContext();
 }
 
 void MpvRenderWidget::paintGL()
 {
     QOpenGLExtraFunctions* functions = context() ? context()->extraFunctions() : nullptr;
-    if (!functions || !ensureRenderContext() || !ensureOutputFramebuffer()) {
-        if (functions) {
-            functions->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, defaultFramebufferObject());
-            functions->glViewport(
-                0,
-                0,
-                std::max(1, static_cast<int>(width() * devicePixelRatioF())),
-                std::max(1, static_cast<int>(height() * devicePixelRatioF())));
-            functions->glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
-            functions->glClear(GL_COLOR_BUFFER_BIT);
+    const auto clearDefaultFramebuffer = [this, functions]() {
+        if (!functions) {
+            return;
         }
+        functions->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, defaultFramebufferObject());
+        functions->glViewport(
+            0,
+            0,
+            std::max(1, static_cast<int>(width() * devicePixelRatioF())),
+            std::max(1, static_cast<int>(height() * devicePixelRatioF())));
+        functions->glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+        functions->glClear(GL_COLOR_BUFFER_BIT);
+    };
+
+    if (!m_loaded && !m_renderContext) {
+        clearDefaultFramebuffer();
+        return;
+    }
+
+    if (!functions || !ensureRenderContext() || !ensureOutputFramebuffer()) {
+        clearDefaultFramebuffer();
         return;
     }
 
@@ -494,6 +512,8 @@ bool MpvRenderWidget::ensureMpvHandle()
     m_mpvInitialized = true;
     setVolume(m_volume);
     setMuted(m_muted);
+    setAudioEnabled(m_audioEnabled);
+    setLooping(m_looping);
     emit statusChanged(QStringLiteral("libmpv render preview initialized."));
     return true;
 }

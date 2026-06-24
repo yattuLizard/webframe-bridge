@@ -54,11 +54,9 @@ QStringList spoutLibraryCandidates()
 {
     QStringList candidates;
     appendAbsoluteLibrary(candidates, qEnvironmentVariable("FRAMEBRIDGE_SPOUT2_LIBRARY"));
+    appendLibraryDirectory(candidates, QCoreApplication::applicationDirPath());
 
     const QStringList roots = {
-#ifdef FRAMEBRIDGE_SPOUT2_ROOT_HINT
-        QStringLiteral(FRAMEBRIDGE_SPOUT2_ROOT_HINT),
-#endif
         qEnvironmentVariable("FRAMEBRIDGE_SPOUT2_ROOT"),
         qEnvironmentVariable("SPOUT2_ROOT"),
         qEnvironmentVariable("SPOUT2_SDK_DIR"),
@@ -73,7 +71,6 @@ QStringList spoutLibraryCandidates()
         appendLibraryDirectory(candidates, QDir(root).filePath(QStringLiteral("sdk/Spout-SDK-binaries/Libs_2-007-017/MT/bin")));
     }
 
-    appendLibraryDirectory(candidates, QCoreApplication::applicationDirPath());
     candidates.append(QStringLiteral("SpoutLibrary"));
     candidates.removeDuplicates();
     return candidates;

@@ -527,6 +527,35 @@ function Resolve-ObjdumpPath {
     throw "objdump.exe was not found. Pass -ObjdumpPath or install MSYS2 MinGW bin tools."
 }
 
+function Resolve-StripPath {
+    param([Parameter(Mandatory = $true)][string]$ObjdumpExe)
+
+    $stripBesideObjdump = Join-Path (Split-Path -Parent $ObjdumpExe) "strip.exe"
+    if (Test-Path -LiteralPath $stripBesideObjdump) {
+        return (Resolve-FullPath $stripBesideObjdump)
+    }
+
+    $command = Get-Command "strip.exe" -ErrorAction SilentlyContinue
+    if ($command) {
+        return $command.Source
+    }
+
+    throw "strip.exe was not found beside objdump.exe. Install MSYS2 MinGW bin tools."
+}
+
+function Invoke-StripPackagedBinaries {
+    param(
+        [Parameter(Mandatory = $true)][string]$StripExe,
+        [Parameter(Mandatory = $true)][string[]]$Paths
+    )
+
+    foreach ($path in $Paths) {
+        if (Test-Path -LiteralPath $path) {
+            Invoke-NativeText -FilePath $StripExe -Arguments @("--strip-unneeded", $path) | Out-Null
+        }
+    }
+}
+
 function Get-ImportedDllNames {
     param(
         [Parameter(Mandatory = $true)][string]$BinaryPath,
@@ -669,6 +698,24 @@ function Test-NoForbiddenRuntimeDependencyNames {
         } | ForEach-Object {
             if ($_.Name -match $forbiddenPattern) {
                 throw "Forbidden GPL-oriented runtime dependency name detected: $($_.Name)"
+            }
+        }
+    }
+}
+
+function Test-NoForbiddenEmbeddedReleaseStrings {
+    param([Parameter(Mandatory = $true)][string[]]$Paths)
+
+    $forbiddenStrings = @(
+    )
+
+    foreach ($path in $Paths) {
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $asciiText = [System.Text.Encoding]::ASCII.GetString($bytes)
+        $utf16Text = [System.Text.Encoding]::Unicode.GetString($bytes)
+        foreach ($forbidden in $forbiddenStrings) {
+            if ($asciiText.Contains($forbidden) -or $utf16Text.Contains($forbidden)) {
+                throw "Forbidden local build string '$forbidden' was found in packaged binary: $path"
             }
         }
     }
@@ -1007,6 +1054,7 @@ $manifest = Test-RuntimeManifest $runtimeManifestFull
 Test-RuntimeArtifactHashes -Manifest $manifest -RuntimeRoot $runtimeDirFull
 $publicManifest = ConvertTo-PublicJsonValue $manifest
 $objdumpExe = Resolve-ObjdumpPath
+$stripExe = Resolve-StripPath -ObjdumpExe $objdumpExe
 
 New-Item -ItemType Directory -Force -Path $outputDirFull | Out-Null
 Assert-SafeChildPath -Parent $outputDirFull -Child $stagingDir
@@ -1028,6 +1076,11 @@ $mpvDependencies = Copy-ImportedDllDependencies -DestinationDir $mpvDir -SearchD
 Test-NoForbiddenRuntimeDependencyNames -Directories @($ffmpegDir, $mpvDir)
 $ytDlpPackageInfo = Copy-YtDlpRuntime -DestinationAppDir $appDir
 $spout2PackageInfo = Copy-Spout2Runtime -BuildDirectory $buildDirFull -DestinationAppDir $appDir
+
+$stripTargets = @((Join-Path $appDir "WebFrameBridge.exe"))
+$stripTargets += @(Get-ChildItem -LiteralPath $ffmpegDir -File | Where-Object { $_.Extension -in @(".exe", ".dll") } | ForEach-Object { $_.FullName })
+$stripTargets += @(Get-ChildItem -LiteralPath $mpvDir -File | Where-Object { $_.Extension -eq ".dll" } | ForEach-Object { $_.FullName })
+Invoke-StripPackagedBinaries -StripExe $stripExe -Paths $stripTargets
 
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $stagingDir -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "THIRD_PARTY_NOTICES.md") -Destination $stagingDir -Force
@@ -1056,6 +1109,17 @@ if ($IncludeNdiRuntime) {
         sha256 = Get-FileSha256 $ndiRuntimeNoticePath
     }
 }
+
+$embeddedStringCheckPaths = @(
+    (Join-Path $appDir "WebFrameBridge.exe"),
+    (Join-Path $appDir "SpoutLibrary.dll"),
+    (Join-Path $mpvDir "libmpv-2.dll"),
+    (Join-Path $ffmpegDir "ffmpeg.exe")
+)
+if ($IncludeNdiRuntime) {
+    $embeddedStringCheckPaths += (Join-Path $appDir "Processing.NDI.Lib.x64.dll")
+}
+Test-NoForbiddenEmbeddedReleaseStrings -Paths $embeddedStringCheckPaths
 
 New-Item -ItemType Directory -Force -Path (Join-Path $stagingDir "docs") | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot "docs\public-release.md") -Destination (Join-Path $stagingDir "docs\public-release.md") -Force

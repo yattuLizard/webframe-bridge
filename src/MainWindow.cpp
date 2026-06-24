@@ -189,9 +189,9 @@ MainWindow::MainWindow(const AppOptions& options, bool autoSaveEnabled, QWidget*
 
     configureOutput();
 
-    if (!m_options.url.isEmpty()) {
+    if (!m_options.url.isEmpty() && m_options.autoplay) {
         QTimer::singleShot(0, this, [this]() {
-            loadCurrentUrl(m_options.autoplay);
+            loadCurrentUrl(true);
         });
     }
 }

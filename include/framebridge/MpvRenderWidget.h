@@ -151,6 +151,7 @@ private:
     bool m_glInitialized = false;
     bool m_muted = false;
     bool m_audioEnabled = true;
+    bool m_looping = false;
     bool m_loaded = false;
     bool m_gpuFrameOutputEnabled = false;
     bool m_readbackOutputEnabled = false;

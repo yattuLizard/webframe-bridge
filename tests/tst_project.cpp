@@ -330,10 +330,19 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-Spout2Runtime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenEmbeddedReleaseStrings")));
         QVERIFY(packageScriptText.contains(QStringLiteral("ConvertTo-PublicJsonValue")));
         QVERIFY(packageScriptText.contains(QStringLiteral("MakeRelativeUri")));
         QVERIFY(packageScriptText.contains(QStringLiteral("SourcePackageName")));
         QVERIFY(packageScriptText.contains(QStringLiteral("IncludeNdiRuntime")));
+
+        const QString cmakeListsPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/CMakeLists.txt");
+        QFile cmakeLists(cmakeListsPath);
+        QVERIFY2(cmakeLists.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(cmakeListsPath));
+        const QString cmakeListsText = QString::fromUtf8(cmakeLists.readAll());
+        QVERIFY(!cmakeListsText.contains(QStringLiteral("FRAMEBRIDGE_NDI_ROOT_HINT")));
+        QVERIFY(!cmakeListsText.contains(QStringLiteral("FRAMEBRIDGE_SPOUT2_ROOT_HINT")));
 
         const QString runtimeBuildScriptPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
             + QStringLiteral("/scripts/build-lgpl-runtimes-windows.ps1");
@@ -418,6 +427,27 @@ private slots:
         const OutputStartResult secondResult = second.start(OutputType::Preview, underscoreConfig);
         QVERIFY(secondResult.started);
         QCOMPARE(secondResult.sourceName, QStringLiteral("Program_1"));
+    }
+
+    void outputManagerStartsWhenLockDirectoryIsUnavailable()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString unavailableLockPath = dir.filePath(QStringLiteral("not-a-directory"));
+        QFile blockingFile(unavailableLockPath);
+        QVERIFY(blockingFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        blockingFile.write("blocked");
+        blockingFile.close();
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("NoLock");
+
+        OutputManager manager(nullptr, unavailableLockPath);
+        const OutputStartResult result = manager.start(OutputType::Preview, config);
+        QVERIFY(result.started);
+        QCOMPARE(result.sourceName, QStringLiteral("NoLock"));
+        QCOMPARE(manager.activeSourceName(), QStringLiteral("NoLock"));
     }
 
     void spoutSelectionIsSafeOnEveryOs()
