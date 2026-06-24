@@ -264,6 +264,11 @@ private slots:
         QVERIFY(arguments.contains(QStringLiteral("--extractor-args")));
         QVERIFY(youtubeErrorLooksRetryableNoCookie(QStringLiteral("Sign in to confirm you're not a bot.")));
 
+        const QStringList mpvRawOptions = youtubeNoCookieMpvRawOptions(attempts.first());
+        QVERIFY(mpvRawOptions.contains(QStringLiteral("no-cookies=")));
+        QVERIFY(mpvRawOptions.contains(QStringLiteral("no-cookies-from-browser=")));
+        QVERIFY(mpvRawOptions.contains(QStringLiteral("extractor-args=%1").arg(attempts.first())));
+
         qputenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS", "youtube:player_client=testclient");
         QCOMPARE(youtubeExtractorArgAttempts(), QStringList({ QStringLiteral("youtube:player_client=testclient") }));
 
@@ -372,6 +377,12 @@ private slots:
         QVERIFY2(mpvRenderWidget.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mpvRenderWidgetPath));
         const QString mpvRenderWidgetText = QString::fromUtf8(mpvRenderWidget.readAll());
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("SetDllDirectoryW")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("mpv_request_log_messages")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("mpv_wait_event")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("mpv_set_option")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("ytdl-raw-options")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("MpvFormatNodeMap")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("youtubeNoCookieMpvRawOptions")));
     }
 
     void localAudioOutputScalesFloatFrames()

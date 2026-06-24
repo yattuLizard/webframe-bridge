@@ -40,6 +40,7 @@ private:
     using MpvCreateFn = MpvHandle* (*)();
     using MpvInitializeFn = int (*)(MpvHandle*);
     using MpvTerminateDestroyFn = void (*)(MpvHandle*);
+    using MpvSetOptionFn = int (*)(MpvHandle*, const char*, int, void*);
     using MpvSetOptionStringFn = int (*)(MpvHandle*, const char*, const char*);
     using MpvGetPropertyFn = int (*)(MpvHandle*, const char*, int, void*);
     using MpvSetPropertyFn = int (*)(MpvHandle*, const char*, int, void*);
@@ -52,13 +53,35 @@ private:
         MpvFormatString = 1,
         MpvFormatFlag = 3,
         MpvFormatInt64 = 4,
-        MpvFormatDouble = 5
+        MpvFormatDouble = 5,
+        MpvFormatNode = 6,
+        MpvFormatNodeMap = 8
+    };
+
+    struct MpvNodeList;
+    struct MpvNode {
+        union {
+            char* string;
+            int flag;
+            qint64 int64;
+            double doubleValue;
+            MpvNodeList* list;
+            void* byteArray;
+        } u;
+        MpvFormat format;
+    };
+
+    struct MpvNodeList {
+        int num;
+        MpvNode* values;
+        char** keys;
     };
 
     bool loadLibrary();
     bool resolveSymbols();
     bool ensureInitialized();
     bool command(const QList<QByteArray>& arguments);
+    bool setMpvYtdlRawOptions(const QString& extractorArgs);
     bool getDoubleProperty(const char* name, double* value) const;
     bool setFlagProperty(const char* name, bool value);
     bool setDoubleProperty(const char* name, double value);
@@ -76,6 +99,7 @@ private:
     MpvCreateFn m_mpvCreate = nullptr;
     MpvInitializeFn m_mpvInitialize = nullptr;
     MpvTerminateDestroyFn m_mpvTerminateDestroy = nullptr;
+    MpvSetOptionFn m_mpvSetOption = nullptr;
     MpvSetOptionStringFn m_mpvSetOptionString = nullptr;
     MpvGetPropertyFn m_mpvGetProperty = nullptr;
     MpvSetPropertyFn m_mpvSetProperty = nullptr;

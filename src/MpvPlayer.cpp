@@ -1,6 +1,7 @@
 #include "framebridge/MpvPlayer.h"
 
 #include "framebridge/Logger.h"
+#include "framebridge/YoutubeResolverOptions.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -10,6 +11,7 @@
 #include <QStandardPaths>
 #include <QStringList>
 #include <QUrl>
+#include <QVector>
 #include <QWidget>
 
 #if defined(Q_OS_WIN)
@@ -349,6 +351,7 @@ bool MpvPlayer::resolveSymbols()
     FRAMEBRIDGE_RESOLVE_MPV("mpv_create", m_mpvCreate)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_initialize", m_mpvInitialize)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_terminate_destroy", m_mpvTerminateDestroy)
+    FRAMEBRIDGE_RESOLVE_MPV("mpv_set_option", m_mpvSetOption)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_set_option_string", m_mpvSetOptionString)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_get_property", m_mpvGetProperty)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_set_property", m_mpvSetProperty)
@@ -391,7 +394,10 @@ bool MpvPlayer::ensureInitialized()
         if (ytdlResult < 0) {
             Logger::instance().warning(QStringLiteral("Failed to set yt-dlp path for mpv: %1").arg(errorText(ytdlResult)));
         } else {
-            Logger::instance().info(QStringLiteral("Using YouTube resolver: %1").arg(youtubeResolver));
+            const QString extractorArgs = youtubeExtractorArgAttempts().first();
+            setMpvYtdlRawOptions(extractorArgs);
+            Logger::instance().info(QStringLiteral("Using YouTube resolver without cookies: %1 (%2)")
+                                        .arg(youtubeResolver, extractorArgs));
         }
     }
     m_mpvSetOptionString(m_handle, "keep-open", "yes");
@@ -442,6 +448,56 @@ bool MpvPlayer::command(const QList<QByteArray>& arguments)
     const int result = m_mpvCommand(m_handle, raw.data());
     if (result < 0) {
         const QString message = QStringLiteral("mpv command failed: %1").arg(errorText(result));
+        Logger::instance().warning(message);
+        emit warningRaised(message);
+        return false;
+    }
+
+    return true;
+}
+
+bool MpvPlayer::setMpvYtdlRawOptions(const QString& extractorArgs)
+{
+    if (!m_handle || !m_mpvSetOption) {
+        return false;
+    }
+
+    const QStringList rawOptions = youtubeNoCookieMpvRawOptions(extractorArgs);
+    QVector<QByteArray> keyStorage;
+    QVector<QByteArray> valueStorage;
+    QVector<MpvNode> values;
+    QVector<char*> keys;
+    keyStorage.reserve(rawOptions.size());
+    valueStorage.reserve(rawOptions.size());
+    values.resize(rawOptions.size());
+    keys.resize(rawOptions.size());
+
+    for (qsizetype i = 0; i < rawOptions.size(); ++i) {
+        const QString& rawOption = rawOptions.at(i);
+        const qsizetype separator = rawOption.indexOf(QLatin1Char('='));
+        const QString key = separator >= 0 ? rawOption.left(separator) : rawOption;
+        const QString value = separator >= 0 ? rawOption.mid(separator + 1) : QString();
+
+        keyStorage.append(key.toUtf8());
+        valueStorage.append(value.toUtf8());
+        values[i].u.string = valueStorage[i].data();
+        values[i].format = MpvFormatString;
+        keys[i] = keyStorage[i].data();
+    }
+
+    MpvNodeList optionList {
+        static_cast<int>(rawOptions.size()),
+        values.data(),
+        keys.data(),
+    };
+    MpvNode optionNode {};
+    optionNode.u.list = &optionList;
+    optionNode.format = MpvFormatNodeMap;
+
+    const int result = m_mpvSetOption(m_handle, "ytdl-raw-options", MpvFormatNode, &optionNode);
+    if (result < 0) {
+        const QString message = QStringLiteral("Failed to set structured yt-dlp raw options for mpv: %1")
+                                    .arg(errorText(result));
         Logger::instance().warning(message);
         emit warningRaised(message);
         return false;

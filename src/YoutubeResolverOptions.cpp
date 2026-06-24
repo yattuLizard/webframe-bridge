@@ -24,13 +24,28 @@ QStringList youtubeExtractorArgAttempts()
 
 QStringList youtubeNoCookieArguments(const QString& extractorArgs)
 {
+    const QString effectiveExtractorArgs = extractorArgs.trimmed().isEmpty()
+        ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
+        : extractorArgs.trimmed();
+
     return {
         QStringLiteral("--no-cookies"),
         QStringLiteral("--no-cookies-from-browser"),
         QStringLiteral("--extractor-args"),
-        extractorArgs.trimmed().isEmpty()
-            ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
-            : extractorArgs.trimmed(),
+        effectiveExtractorArgs,
+    };
+}
+
+QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs)
+{
+    const QString effectiveExtractorArgs = extractorArgs.trimmed().isEmpty()
+        ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
+        : extractorArgs.trimmed();
+
+    return {
+        QStringLiteral("no-cookies="),
+        QStringLiteral("no-cookies-from-browser="),
+        QStringLiteral("extractor-args=%1").arg(effectiveExtractorArgs),
     };
 }
 

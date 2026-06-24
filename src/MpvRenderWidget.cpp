@@ -1,6 +1,7 @@
 #include "framebridge/MpvRenderWidget.h"
 
 #include "framebridge/Logger.h"
+#include "framebridge/YoutubeResolverOptions.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -14,6 +15,7 @@
 #include <QRect>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QVector>
 
 #include <algorithm>
 #include <cmath>
@@ -33,6 +35,49 @@ namespace {
 
 constexpr const char* mpvOpenGlApiType = "opengl";
 constexpr quint64 mpvRenderUpdateFrame = 1;
+
+enum MpvEventId {
+    MpvEventIdNone = 0,
+    MpvEventIdLogMessage = 2,
+    MpvEventIdStartFile = 6,
+    MpvEventIdEndFile = 7,
+    MpvEventIdFileLoaded = 8,
+    MpvEventIdVideoReconfig = 17,
+    MpvEventIdAudioReconfig = 18,
+    MpvEventIdSeek = 20,
+    MpvEventIdPlaybackRestart = 21,
+    MpvEventIdQueueOverflow = 24
+};
+
+enum MpvEndFileReason {
+    MpvEndFileReasonEof = 0,
+    MpvEndFileReasonStop = 2,
+    MpvEndFileReasonQuit = 3,
+    MpvEndFileReasonError = 4,
+    MpvEndFileReasonRedirect = 5
+};
+
+struct MpvEventLogMessage {
+    const char* prefix;
+    const char* level;
+    const char* text;
+    int logLevel;
+};
+
+struct MpvEventEndFile {
+    MpvEndFileReason reason;
+    int error;
+    qint64 playlistEntryId;
+    qint64 playlistInsertId;
+    int playlistInsertNumEntries;
+};
+
+struct MpvEvent {
+    MpvEventId eventId;
+    int error;
+    quint64 replyUserData;
+    void* data;
+};
 
 QStringList mpvLibraryNames()
 {
@@ -200,6 +245,23 @@ bool looksLikeYouTubeUrl(const QString& url)
         || host == QStringLiteral("www.youtube.com");
 }
 
+QString endFileReasonText(MpvEndFileReason reason)
+{
+    switch (reason) {
+    case MpvEndFileReasonEof:
+        return QStringLiteral("eof");
+    case MpvEndFileReasonStop:
+        return QStringLiteral("stop");
+    case MpvEndFileReasonQuit:
+        return QStringLiteral("quit");
+    case MpvEndFileReasonError:
+        return QStringLiteral("error");
+    case MpvEndFileReasonRedirect:
+        return QStringLiteral("redirect");
+    }
+    return QStringLiteral("unknown");
+}
+
 QRect aspectFitRect(const QSize& source, const QSize& target)
 {
     if (source.isEmpty() || target.isEmpty()) {
@@ -285,6 +347,7 @@ bool MpvRenderWidget::load(const QString& url, bool autoplay)
         emit warningRaised(QStringLiteral("YouTube URL detected, but yt-dlp/youtube-dl was not found for mpv."));
     }
 
+    ensureRenderContextForPlayback();
     setFlagProperty("pause", !autoplay);
     const bool loaded = command({ QByteArrayLiteral("loadfile"), url.toUtf8(), QByteArrayLiteral("replace") });
     if (loaded) {
@@ -297,15 +360,19 @@ bool MpvRenderWidget::load(const QString& url, bool autoplay)
         m_eofReached = false;
         m_pollTimer.start();
         emit statusChanged(QStringLiteral("mpv render preview loaded."));
+        update();
     }
     return loaded;
 }
 
 void MpvRenderWidget::play()
 {
+    ensureRenderContextForPlayback();
     if (setFlagProperty("pause", false)) {
         m_eofReached = false;
         m_pollTimer.start();
+        update();
+        emit statusChanged(QStringLiteral("mpv render preview playing."));
     }
 }
 
@@ -416,6 +483,9 @@ void MpvRenderWidget::setLooping(bool looping)
 void MpvRenderWidget::initializeGL()
 {
     m_glInitialized = true;
+    if (m_mpvInitialized) {
+        ensureRenderContext();
+    }
 }
 
 void MpvRenderWidget::paintGL()
@@ -516,6 +586,11 @@ bool MpvRenderWidget::ensureMpvHandle()
         const QByteArray scriptOptions = QByteArrayLiteral("ytdl_hook-ytdl_path=")
             + QDir::toNativeSeparators(youtubeResolver).toUtf8();
         setMpvOption("script-opts", scriptOptions.constData());
+
+        const QString extractorArgs = youtubeExtractorArgAttempts().first();
+        setMpvYtdlRawOptions(extractorArgs);
+        Logger::instance().info(QStringLiteral("Using YouTube resolver for mpv without cookies: %1 (%2)")
+                                    .arg(youtubeResolver, extractorArgs));
     }
 
     Logger::instance().info(QStringLiteral("Initializing libmpv render runtime."));
@@ -524,6 +599,13 @@ bool MpvRenderWidget::ensureMpvHandle()
         emit warningRaised(QStringLiteral("mpv_initialize failed: %1").arg(errorText(result)));
         destroyMpvHandle();
         return false;
+    }
+
+    if (m_mpvRequestLogMessages) {
+        const int logResult = m_mpvRequestLogMessages(m_handle, "info");
+        if (logResult < 0) {
+            Logger::instance().warning(QStringLiteral("libmpv log subscription failed: %1").arg(errorText(logResult)));
+        }
     }
 
     m_mpvInitialized = true;
@@ -565,6 +647,22 @@ bool MpvRenderWidget::ensureRenderContext()
 
     m_mpvRenderContextSetUpdateCallback(m_renderContext, &MpvRenderWidget::onMpvRenderUpdate, this);
     return true;
+}
+
+bool MpvRenderWidget::ensureRenderContextForPlayback()
+{
+    if (!m_glInitialized || !context()) {
+        update();
+        return false;
+    }
+
+    makeCurrent();
+    const bool ready = ensureRenderContext();
+    doneCurrent();
+    if (!ready) {
+        emit warningRaised(QStringLiteral("libmpv render context is not ready; playback may not show video yet."));
+    }
+    return ready;
 }
 
 bool MpvRenderWidget::loadLibrary()
@@ -610,6 +708,7 @@ bool MpvRenderWidget::resolveSymbols()
     FRAMEBRIDGE_RESOLVE_MPV("mpv_create", m_mpvCreate)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_initialize", m_mpvInitialize)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_terminate_destroy", m_mpvTerminateDestroy)
+    FRAMEBRIDGE_RESOLVE_MPV("mpv_set_option", m_mpvSetOption)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_set_option_string", m_mpvSetOptionString)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_get_property", m_mpvGetProperty)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_set_property", m_mpvSetProperty)
@@ -621,6 +720,8 @@ bool MpvRenderWidget::resolveSymbols()
     FRAMEBRIDGE_RESOLVE_MPV("mpv_render_context_update", m_mpvRenderContextUpdate)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_render_context_render", m_mpvRenderContextRender)
     FRAMEBRIDGE_RESOLVE_MPV("mpv_render_context_free", m_mpvRenderContextFree)
+    FRAMEBRIDGE_RESOLVE_MPV("mpv_request_log_messages", m_mpvRequestLogMessages)
+    FRAMEBRIDGE_RESOLVE_MPV("mpv_wait_event", m_mpvWaitEvent)
 
 #undef FRAMEBRIDGE_RESOLVE_MPV
 
@@ -652,6 +753,54 @@ bool MpvRenderWidget::command(std::initializer_list<QByteArray> arguments)
         emit warningRaised(QStringLiteral("mpv command failed: %1").arg(errorText(result)));
         return false;
     }
+    return true;
+}
+
+bool MpvRenderWidget::setMpvYtdlRawOptions(const QString& extractorArgs)
+{
+    if (!m_handle || !m_mpvSetOption) {
+        return false;
+    }
+
+    const QStringList rawOptions = youtubeNoCookieMpvRawOptions(extractorArgs);
+    QVector<QByteArray> keyStorage;
+    QVector<QByteArray> valueStorage;
+    QVector<MpvNode> values;
+    QVector<char*> keys;
+    keyStorage.reserve(rawOptions.size());
+    valueStorage.reserve(rawOptions.size());
+    values.resize(rawOptions.size());
+    keys.resize(rawOptions.size());
+
+    for (qsizetype i = 0; i < rawOptions.size(); ++i) {
+        const QString& rawOption = rawOptions.at(i);
+        const qsizetype separator = rawOption.indexOf(QLatin1Char('='));
+        const QString key = separator >= 0 ? rawOption.left(separator) : rawOption;
+        const QString value = separator >= 0 ? rawOption.mid(separator + 1) : QString();
+
+        keyStorage.append(key.toUtf8());
+        valueStorage.append(value.toUtf8());
+        values[i].u.string = valueStorage[i].data();
+        values[i].format = MpvFormatString;
+        keys[i] = keyStorage[i].data();
+    }
+
+    MpvNodeList optionList {
+        static_cast<int>(rawOptions.size()),
+        values.data(),
+        keys.data(),
+    };
+    MpvNode optionNode {};
+    optionNode.u.list = &optionList;
+    optionNode.format = MpvFormatNodeMap;
+
+    const int result = m_mpvSetOption(m_handle, "ytdl-raw-options", MpvFormatNode, &optionNode);
+    if (result < 0) {
+        Logger::instance().warning(QStringLiteral("Failed to set structured yt-dlp raw options for mpv: %1")
+                                       .arg(errorText(result)));
+        return false;
+    }
+
     return true;
 }
 
@@ -920,6 +1069,8 @@ void MpvRenderWidget::releaseReadbackBuffers(QOpenGLExtraFunctions* functions)
 
 void MpvRenderWidget::pollPlaybackState()
 {
+    drainMpvEvents();
+
     const double position = playbackPositionSeconds();
     if (std::abs(position - m_lastPositionSeconds) > 0.05) {
         m_lastPositionSeconds = position;
@@ -940,6 +1091,92 @@ void MpvRenderWidget::pollPlaybackState()
         } else if (!eofReached) {
             m_eofReached = false;
         }
+    }
+}
+
+void MpvRenderWidget::drainMpvEvents()
+{
+    if (!m_mpvInitialized || !m_handle || !m_mpvWaitEvent) {
+        return;
+    }
+
+    for (;;) {
+        auto* event = static_cast<MpvEvent*>(m_mpvWaitEvent(m_handle, 0.0));
+        if (!event || event->eventId == MpvEventIdNone) {
+            break;
+        }
+        handleMpvEvent(event);
+    }
+}
+
+void MpvRenderWidget::handleMpvEvent(void* rawEvent)
+{
+    auto* event = static_cast<MpvEvent*>(rawEvent);
+    if (!event) {
+        return;
+    }
+
+    switch (event->eventId) {
+    case MpvEventIdLogMessage: {
+        auto* message = static_cast<MpvEventLogMessage*>(event->data);
+        if (!message || !message->text) {
+            return;
+        }
+        const QString prefix = QString::fromUtf8(message->prefix ? message->prefix : "mpv");
+        const QString level = QString::fromUtf8(message->level ? message->level : "info");
+        const QString text = QString::fromUtf8(message->text).trimmed();
+        if (text.isEmpty()) {
+            return;
+        }
+        const QString formatted = QStringLiteral("mpv[%1/%2] %3").arg(prefix, level, text);
+        if (level == QStringLiteral("fatal") || level == QStringLiteral("error") || level == QStringLiteral("warn")) {
+            Logger::instance().warning(formatted);
+        } else {
+            Logger::instance().info(formatted);
+        }
+        break;
+    }
+    case MpvEventIdStartFile:
+        Logger::instance().info(QStringLiteral("mpv playback start-file."));
+        break;
+    case MpvEventIdFileLoaded:
+        emit statusChanged(QStringLiteral("mpv file loaded; playback can start."));
+        update();
+        break;
+    case MpvEventIdPlaybackRestart:
+        emit statusChanged(QStringLiteral("mpv playback restarted."));
+        update();
+        break;
+    case MpvEventIdSeek:
+        Logger::instance().info(QStringLiteral("mpv playback seek."));
+        break;
+    case MpvEventIdVideoReconfig:
+        Logger::instance().info(QStringLiteral("mpv video reconfigured."));
+        update();
+        break;
+    case MpvEventIdAudioReconfig:
+        Logger::instance().info(QStringLiteral("mpv audio reconfigured."));
+        break;
+    case MpvEventIdEndFile: {
+        auto* endFile = static_cast<MpvEventEndFile*>(event->data);
+        const QString reason = endFile ? endFileReasonText(endFile->reason) : QStringLiteral("unknown");
+        const int error = endFile ? endFile->error : 0;
+        const QString message = QStringLiteral("mpv end-file: reason=%1 error=%2 (%3)")
+                                    .arg(reason)
+                                    .arg(error)
+                                    .arg(errorText(error));
+        if (endFile && endFile->reason == MpvEndFileReasonError) {
+            emit warningRaised(message);
+        } else {
+            Logger::instance().info(message);
+        }
+        break;
+    }
+    case MpvEventIdQueueOverflow:
+        emit warningRaised(QStringLiteral("mpv event queue overflow; playback diagnostics may be incomplete."));
+        break;
+    case MpvEventIdNone:
+        break;
     }
 }
 

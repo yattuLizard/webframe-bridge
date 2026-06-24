@@ -65,6 +65,7 @@ private:
     using MpvCreateFn = MpvHandle* (*)();
     using MpvInitializeFn = int (*)(MpvHandle*);
     using MpvTerminateDestroyFn = void (*)(MpvHandle*);
+    using MpvSetOptionFn = int (*)(MpvHandle*, const char*, int, void*);
     using MpvSetOptionStringFn = int (*)(MpvHandle*, const char*, const char*);
     using MpvGetPropertyFn = int (*)(MpvHandle*, const char*, int, void*);
     using MpvSetPropertyFn = int (*)(MpvHandle*, const char*, int, void*);
@@ -77,10 +78,35 @@ private:
     using MpvRenderContextUpdateFn = quint64 (*)(MpvRenderContext*);
     using MpvRenderContextRenderFn = int (*)(MpvRenderContext*, void*);
     using MpvRenderContextFreeFn = void (*)(MpvRenderContext*);
+    using MpvRequestLogMessagesFn = int (*)(MpvHandle*, const char*);
+    using MpvWaitEventFn = void* (*)(MpvHandle*, double);
 
     enum MpvFormat {
+        MpvFormatNone = 0,
+        MpvFormatString = 1,
         MpvFormatFlag = 3,
-        MpvFormatDouble = 5
+        MpvFormatDouble = 5,
+        MpvFormatNode = 6,
+        MpvFormatNodeMap = 8
+    };
+
+    struct MpvNodeList;
+    struct MpvNode {
+        union {
+            char* string;
+            int flag;
+            qint64 int64;
+            double doubleValue;
+            MpvNodeList* list;
+            void* byteArray;
+        } u;
+        MpvFormat format;
+    };
+
+    struct MpvNodeList {
+        int num;
+        MpvNode* values;
+        char** keys;
     };
 
     enum MpvRenderParamType {
@@ -112,15 +138,19 @@ private:
 
     bool ensureMpvHandle();
     bool ensureRenderContext();
+    bool ensureRenderContextForPlayback();
     bool loadLibrary();
     bool resolveSymbols();
     bool command(std::initializer_list<QByteArray> arguments);
+    bool setMpvYtdlRawOptions(const QString& extractorArgs);
     bool setFlagProperty(const char* name, bool value);
     bool getFlagProperty(const char* name, bool* value) const;
     bool setDoubleProperty(const char* name, double value);
     bool setStringProperty(const char* name, const QByteArray& value);
     bool getDoubleProperty(const char* name, double* value) const;
     QString errorText(int code) const;
+    void drainMpvEvents();
+    void handleMpvEvent(void* event);
     QSize renderTargetSize() const;
     bool shouldSubmitExternalFrame();
     bool ensureOutputFramebuffer();
@@ -172,6 +202,7 @@ private:
     MpvCreateFn m_mpvCreate = nullptr;
     MpvInitializeFn m_mpvInitialize = nullptr;
     MpvTerminateDestroyFn m_mpvTerminateDestroy = nullptr;
+    MpvSetOptionFn m_mpvSetOption = nullptr;
     MpvSetOptionStringFn m_mpvSetOptionString = nullptr;
     MpvGetPropertyFn m_mpvGetProperty = nullptr;
     MpvSetPropertyFn m_mpvSetProperty = nullptr;
@@ -183,6 +214,8 @@ private:
     MpvRenderContextUpdateFn m_mpvRenderContextUpdate = nullptr;
     MpvRenderContextRenderFn m_mpvRenderContextRender = nullptr;
     MpvRenderContextFreeFn m_mpvRenderContextFree = nullptr;
+    MpvRequestLogMessagesFn m_mpvRequestLogMessages = nullptr;
+    MpvWaitEventFn m_mpvWaitEvent = nullptr;
 };
 
 } // namespace framebridge
