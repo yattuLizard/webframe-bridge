@@ -762,7 +762,10 @@ function Invoke-WindeployQt {
     param([Parameter(Mandatory = $true)][string]$ExePath)
 
     if ($SkipWindeployQt) {
-        return
+        return [ordered]@{
+            invoked = $false
+            reason = "Skipped by -SkipWindeployQt. Existing Qt runtime files are still verified."
+        }
     }
 
     $tool = $WindeployQtPath
@@ -774,9 +777,58 @@ function Invoke-WindeployQt {
         $tool = $command.Source
     }
 
-    & $tool --compiler-runtime --force $ExePath
-    if ($LASTEXITCODE -ne 0) {
-        throw "windeployqt failed with exit code $LASTEXITCODE."
+    $output = Invoke-NativeText $tool @("--compiler-runtime", "--force", $ExePath)
+
+    return [ordered]@{
+        invoked = $true
+        tool = $tool
+        log = @($output -split "\r?\n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+}
+
+function Test-QtRuntimeDeployment {
+    param(
+        [Parameter(Mandatory = $true)][string]$AppDir,
+        $DeployInfo = $null
+    )
+
+    $requiredFiles = @(
+        "Qt6Core.dll",
+        "Qt6Gui.dll",
+        "Qt6Widgets.dll",
+        "Qt6Network.dll",
+        "Qt6Multimedia.dll",
+        "Qt6OpenGL.dll",
+        "Qt6OpenGLWidgets.dll",
+        "platforms/qwindows.dll"
+    )
+
+    $missing = @()
+    foreach ($relative in $requiredFiles) {
+        $path = Join-Path $AppDir $relative
+        if (-not (Test-Path -LiteralPath $path)) {
+            $missing += $relative
+        }
+    }
+    if ($missing.Count -gt 0) {
+        throw "Qt runtime deployment is incomplete. Missing: $($missing -join ', '). Run windeployqt or pass a valid -WindeployQtPath."
+    }
+
+    $files = @()
+    foreach ($relative in $requiredFiles) {
+        $path = Join-Path $AppDir $relative
+        $item = Get-Item -LiteralPath $path
+        $files += [ordered]@{
+            path = "app/" + $relative.Replace("\", "/")
+            size_bytes = $item.Length
+            sha256 = Get-FileSha256 $path
+        }
+    }
+
+    return [ordered]@{
+        included = $true
+        deployment = $DeployInfo
+        required_files = $files
     }
 }
 
@@ -895,7 +947,8 @@ if (Test-Path -LiteralPath $stagingDir) {
 New-Item -ItemType Directory -Force -Path $appDir | Out-Null
 
 Copy-Item -LiteralPath $exePath -Destination (Join-Path $appDir "WebFrameBridge.exe") -Force
-Invoke-WindeployQt (Join-Path $appDir "WebFrameBridge.exe")
+$qtDeployInfo = Invoke-WindeployQt (Join-Path $appDir "WebFrameBridge.exe")
+$qtRuntimeInfo = Test-QtRuntimeDeployment -AppDir $appDir -DeployInfo $qtDeployInfo
 
 $ffmpegDir = Join-Path $appDir "ffmpeg"
 $mpvDir = Join-Path $appDir "mpv"
@@ -936,6 +989,7 @@ $verification = [ordered]@{
     ffmpeg = $ffmpegCheck
     runtime_manifest = $publicManifest
     runtime_dependency_search_dirs = $runtimeDependencySearchDirs
+    qt_runtime = $qtRuntimeInfo
     copied_runtime_dependencies = [ordered]@{
         ffmpeg = $ffmpegDependencies
         mpv = $mpvDependencies

@@ -61,7 +61,7 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
 
 ## Windows標準ZIP
 
-標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。
+標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。展開後は `app\WebFrameBridge.exe` を起動してください。
 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
@@ -76,7 +76,7 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
 - `dist/WebFrameBridge-v0.1.0-mvp.1-windows-x64.zip`
 - `dist/WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source.zip`
 
-`package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、コピーしたDLL依存、Spout2、yt-dlp、NDI同梱有無、SHA-256が記録されます。
+`package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、Qt runtime、コピーしたDLL依存、Spout2、yt-dlp、NDI同梱有無、SHA-256が記録されます。
 
 ## NDI同梱ZIP
 
@@ -113,6 +113,7 @@ NDI同梱ZIPには次を追加します。
 - `ffmpeg.exe -version` に `--enable-gpl` / `--enable-nonfree` / `--enable-libx264` / `--enable-libx265` / `--enable-libxvid` がない
 - `runtime-manifest.json` に `license_mode: LGPL` と `-Dgpl=false` がある
 - コピーされたruntime dependency名に `x264`、`x265`、`libxvid`、`xvidcore` がない
+- ZIPに `app/Qt6Core.dll` と `app/platforms/qwindows.dll` が含まれる
 - ZIPに `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` が含まれる
 
 ローカル開発用の既存build出力や証跡不明のruntimeは公開ZIPに含めません。
