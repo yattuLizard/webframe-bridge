@@ -79,7 +79,9 @@ WebFrameBridge本体はApache-2.0です。public binary packageには `LICENSE`�
 
 Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的に同梱し、MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPにはQt runtime、`app/yt-dlp/yt-dlp.exe`、`app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
 
-配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は、NDI SDK/runtimeの再配布条件を確認できた場合だけ `Processing.NDI.Lib.x64.dll` とNDIライセンス文書を追加して作成します。
+配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は、NDI SDK/runtimeの再配布条件を確認し、EULA要求をアプリ内表示、README/docs、Release notes、同梱ライセンス文書でカバーした場合だけ `app/Processing.NDI.Lib.x64.dll`、`licenses/NDI/NDI License Agreement.pdf`、`licenses/NDI/Processing.NDI.Lib.Licenses.txt` を追加して作成します。NDI DLLはアプリフォルダに置き、Windows system pathへインストールしません。NDI Toolsは同梱しません。
+
+NDI® is a registered trademark of Vizrt NDI AB. NDI information and tools are available from <https://ndi.video/> and <https://ndi.video/tools/>.
 
 ## ドキュメント
 

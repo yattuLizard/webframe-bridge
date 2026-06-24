@@ -80,7 +80,7 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
 
 ## NDI同梱ZIP
 
-NDI同梱ZIPは、NDI SDK/runtimeの再配布条件を確認できた場合だけ作成・公開してください。
+NDI同梱ZIPは、NDI SDK/runtimeの再配布条件を確認し、アプリ内表示、README/docs、Release notes、同梱ライセンス文書でEULA要求をカバーできた場合だけ作成・公開してください。
 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
@@ -97,8 +97,9 @@ NDI同梱ZIPには次を追加します。
 - `app/Processing.NDI.Lib.x64.dll`
 - `licenses/NDI/Processing.NDI.Lib.Licenses.txt`
 - `licenses/NDI/NDI License Agreement.pdf`
+- `licenses/NDI-Runtime-Notice.txt`
 
-再配布条件を確認できない場合、このZIPは作成・公開しません。
+NDI DLLは `app/` に置き、Windows system pathへインストールしません。NDI Toolsは同梱せず、必要な場合は `https://ndi.video/tools/` へ案内します。再配布条件を確認できない場合、このZIPは作成・公開しません。
 
 ## 検証ポイント
 

@@ -754,7 +754,7 @@ function Copy-NdiRuntime {
                 sha256 = Get-FileSha256 (Join-Path $DestinationLicenseDir "Processing.NDI.Lib.Licenses.txt")
             }
         )
-        redistribution_gate = "Included only when the packager has confirmed the NDI SDK/runtime redistribution terms."
+        redistribution_gate = "Included only when the packager has confirmed the NDI SDK/runtime redistribution terms and included the required NDI notice and license material."
     }
 }
 
@@ -978,6 +978,14 @@ if ($IncludeNdiRuntime) {
         -DestinationLicenseDir (Join-Path $stagingDir "licenses\NDI") `
         -LicenseAgreementPath $NdiLicenseAgreementPath `
         -LicensesTextPath $NdiLicensesTextPath
+    $ndiRuntimeNoticePath = Join-Path $stagingDir "licenses\NDI-Runtime-Notice.txt"
+    if (-not (Test-Path -LiteralPath $ndiRuntimeNoticePath)) {
+        throw "Required NDI runtime notice was not found in package licenses: $ndiRuntimeNoticePath"
+    }
+    $ndiPackageInfo.files += [ordered]@{
+        path = "licenses/NDI-Runtime-Notice.txt"
+        sha256 = Get-FileSha256 $ndiRuntimeNoticePath
+    }
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $stagingDir "docs") | Out-Null

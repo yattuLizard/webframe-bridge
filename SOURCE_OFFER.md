@@ -69,7 +69,20 @@ MSYS2 package database: <https://packages.msys2.org/>
 
 ## NDI runtime
 
-The standard public package does not include NDI runtime libraries. WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output is enabled. A separate NDI-enabled package that bundles NDI runtime files must follow the NDI SDK/runtime redistribution terms and include the applicable NDI license material from the SDK.
+The standard public package does not include NDI runtime libraries.
+WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output
+is enabled.
+
+A separate NDI-enabled package may include `app/Processing.NDI.Lib.x64.dll`.
+That package is subject to the NDI SDK/runtime redistribution terms and includes
+the applicable NDI license material from the SDK/runtime at:
+
+- `licenses/NDI/NDI License Agreement.pdf`
+- `licenses/NDI/Processing.NDI.Lib.Licenses.txt`
+
+The bundled NDI runtime is proprietary technology from Vizrt NDI AB. It is not
+part of this source offer and is not licensed under the WebFrameBridge
+Apache-2.0 license. WebFrameBridge does not bundle NDI Tools.
 
 NDI SDK information: <https://ndi.video/for-developers/ndi-sdk/>
 

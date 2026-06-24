@@ -522,7 +522,15 @@ void MainWindow::buildUi()
     grid->addWidget(m_heightSpin, 3, 7);
     grid->addWidget(new QLabel(QStringLiteral("FPS"), controlBox), 4, 0);
     grid->addWidget(m_fpsSpin, 4, 1);
-    grid->addWidget(m_outputStatusLabel, 4, 2, 1, 6);
+    auto* ndiInfoLabel = new QLabel(
+        QStringLiteral("<a href=\"https://ndi.video/\">NDI&reg;</a> is a registered trademark of Vizrt NDI AB."),
+        controlBox);
+    ndiInfoLabel->setTextFormat(Qt::RichText);
+    ndiInfoLabel->setOpenExternalLinks(true);
+    ndiInfoLabel->setWordWrap(true);
+    ndiInfoLabel->setToolTip(QStringLiteral("NDI output uses NDI registered trademark technology. Visit ndi.video for NDI tools and information."));
+    grid->addWidget(ndiInfoLabel, 4, 2, 1, 2);
+    grid->addWidget(m_outputStatusLabel, 4, 4, 1, 4);
 
     rootLayout->addWidget(controlBox);
 

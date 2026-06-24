@@ -13,4 +13,4 @@ This directory is intended to be included with WebFrameBridge public release pac
 | `MinGW-w64-runtime.txt` | MinGW-w64 runtime notice |
 | `Spout2-BSD-2-Clause.txt` | Spout2 runtime |
 | `Unlicense.txt` | yt-dlp / youtube-dl when bundled |
-| `NDI-Runtime-Notice.txt` | NDI runtime notice for packages that load or separately distribute NDI |
+| `NDI-Runtime-Notice.txt` | NDI runtime notice and additional package terms for packages that load or bundle NDI runtime files |

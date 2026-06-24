@@ -30,7 +30,7 @@ The standard public binary package does not include:
 - CMake build files, object files, static libraries, test executables, or sample media
 - Development dependency folders such as `.deps/`
 - The local development `build-real/ffmpeg.exe` because that file reports GPLv3-or-later licensing
-- NDI runtime libraries, unless a separate NDI-enabled package is prepared under the NDI SDK/runtime redistribution terms
+- NDI runtime libraries, unless the separate NDI-enabled package is prepared under the NDI SDK/runtime redistribution terms and includes the NDI license material listed below
 
 The Windows public package is created by `scripts/package-public-release-windows.ps1`.
 That script refuses FFmpeg binaries that report GPL licensing or contain GPL/nonfree
@@ -49,7 +49,7 @@ configure flags such as `--enable-gpl`, `--enable-nonfree`, `--enable-libx264`,
 | Spout2 | `SpoutLibrary.dll` on Windows packages with Spout2 output | BSD 2-Clause. License text: `licenses/Spout2-BSD-2-Clause.txt`. |
 | MinGW runtime | `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll` | GCC runtime libraries are distributed under GNU licenses with the GCC Runtime Library Exception where applicable. License texts: `licenses/GPL-3.0.txt`, `licenses/GCC-Runtime-Library-Exception-3.1.txt`, and `licenses/MinGW-w64-runtime.txt`. |
 | MSYS2 MinGW64 runtime dependencies | DLLs copied beside `app/mpv/libmpv-2.dll` and `app/ffmpeg/ffmpeg.exe`, such as libass, libplacebo, shaderc, SPIRV-Cross, Vulkan loader, libiconv, zlib, libjpeg-turbo, lcms2, and their transitive dependencies when required by the audited build | The package script records exact copied files and SHA-256 hashes in `package-verification.json` and copies the corresponding MSYS2 MinGW64 license directories to `licenses/MSYS2-MinGW64/`. These dependencies must remain LGPL-compatible for the standard package. |
-| NDI runtime | Loaded dynamically when installed by the user or included in a separate NDI-enabled package | NDI is proprietary technology from Vizrt/NDI. The standard public package does not bundle NDI runtime libraries. See `licenses/NDI-Runtime-Notice.txt`. |
+| NDI runtime | Standard package: loaded dynamically when installed by the user. NDI-enabled package: `app/Processing.NDI.Lib.x64.dll` plus `licenses/NDI/NDI License Agreement.pdf` and `licenses/NDI/Processing.NDI.Lib.Licenses.txt`. | NDI is proprietary technology from Vizrt NDI AB. The bundled NDI runtime is distributed under the included NDI License Agreement, not under the WebFrameBridge Apache-2.0 license. WebFrameBridge keeps the NDI DLL in the application folder and does not install it into the system path. WebFrameBridge does not bundle NDI Tools; users can get NDI information and tools from <https://ndi.video/>. See `licenses/NDI-Runtime-Notice.txt`. |
 
 ## Qt third-party components
 
@@ -62,4 +62,6 @@ Qt license information:
 
 ## Trademarks
 
-Qt, FFmpeg, mpv, yt-dlp, NDI, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.
+Qt, FFmpeg, mpv, yt-dlp, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.
+
+NDI® is a registered trademark of Vizrt NDI AB.

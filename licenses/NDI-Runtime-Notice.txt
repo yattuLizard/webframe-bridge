@@ -1,10 +1,44 @@
 NDI runtime notice
 
 WebFrameBridge can load the NDI runtime dynamically when NDI output is enabled.
+NDI® is a registered trademark of Vizrt NDI AB.
 
-The standard public WebFrameBridge package does not include NDI runtime libraries. Users who need NDI output should install the NDI runtime or NDI tools from NDI/Vizrt.
+Standard package
+----------------
 
-If a separate WebFrameBridge package includes NDI runtime files such as Processing.NDI.Lib.x64.dll, that package is distributed under the applicable NDI SDK/runtime redistribution terms. The package must include the NDI license material supplied with the SDK/runtime and must not represent NDI as an open-source component.
+The standard public WebFrameBridge package does not include NDI runtime
+libraries. Users who need NDI output should install the NDI runtime or NDI
+tools from NDI/Vizrt.
+
+NDI-enabled package
+-------------------
+
+If a separate WebFrameBridge package includes NDI runtime files such as
+Processing.NDI.Lib.x64.dll, that package is distributed under the applicable
+NDI SDK/runtime redistribution terms. The NDI runtime is proprietary technology
+from Vizrt NDI AB and is not licensed under the WebFrameBridge Apache-2.0
+license.
+
+The NDI-enabled package includes the following NDI material:
+
+- app/Processing.NDI.Lib.x64.dll
+- licenses/NDI/NDI License Agreement.pdf
+- licenses/NDI/Processing.NDI.Lib.Licenses.txt
+
+The NDI License Agreement applies to the bundled NDI runtime files. By using an
+NDI-enabled WebFrameBridge package, users receive the NDI runtime under the
+included NDI License Agreement and the additional third-party notices in
+Processing.NDI.Lib.Licenses.txt.
+
+WebFrameBridge keeps bundled NDI DLLs in the application folder and does not
+install them into the Windows system path. WebFrameBridge does not bundle NDI
+Tools. Users who need NDI Tools should download them from NDI/Vizrt.
+
+NDI information:
+https://ndi.video/
 
 NDI SDK information:
 https://ndi.video/for-developers/ndi-sdk/
+
+NDI Tools:
+https://ndi.video/tools/

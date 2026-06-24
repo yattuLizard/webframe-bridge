@@ -11,7 +11,7 @@
    - Qt runtime、LGPL構成のFFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含める
 2. `WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi.zip`
    - 標準版にNDI runtime DLLとNDIライセンス文書を追加した版
-   - NDI SDK/runtimeの再配布条件を確認できた場合だけ作成・公開する
+   - NDI SDK/runtimeの再配布条件を確認し、EULA要求をREADME、アプリ内表示、third-party notice、同梱ライセンス文書でカバーした場合だけ作成・公開する
 3. `WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source.zip`
    - FFmpeg / mpvの対応source archive、diff、configure / Meson logs、`runtime-manifest.json` を含める
 
@@ -96,11 +96,24 @@ NDI同梱版:
 
 標準公開ZIPにはNDI runtime DLLを含めません。NDI出力を使うユーザーは、NDI/Vizrtが提供するruntimeまたはtoolsを別途インストールします。
 
-NDI同梱ZIPを配布する場合は、NDI SDK/runtimeの再配布条件を確認したうえで、次をZIPに含めます。
+NDI同梱ZIPを配布する場合は、NDI SDK/runtimeの再配布条件を確認したうえで、次を満たします。
+
+アプリ/文書側の条件:
+
+- Output選択UIの近くに `ndi.video` へのリンクを表示する
+- About / Licenses画面で `NDI® is a registered trademark of Vizrt NDI AB` を確認できる
+- README、docs、Release notesでNDI同梱版がNDI License Agreementの対象であることを書く
+- NDI Toolsは同梱せず、必要な場合は `https://ndi.video/tools/` へのリンクを案内する
+- NDI DLLはアプリフォルダに置き、Windows system pathへインストールしない
+
+ZIPに含めるNDI material:
 
 - `app/Processing.NDI.Lib.x64.dll`
 - `licenses/NDI/Processing.NDI.Lib.Licenses.txt`
 - `licenses/NDI/NDI License Agreement.pdf`
+- `licenses/NDI-Runtime-Notice.txt`
+
+`package-verification.json` にはNDI runtime同梱有無、NDI DLLとNDIライセンス文書のSHA-256を記録します。
 
 再配布条件を確認できない場合、NDI同梱ZIPは作成・公開しません。
 
@@ -119,15 +132,16 @@ ZIP作成後に次を確認します。
 - `runtime-manifest.json` が含まれる
 - `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/` が含まれる
 - 標準ZIPにNDI runtime DLLが入っていない
-- NDI同梱ZIPはNDIライセンス文書を含んでいる
+- NDI同梱ZIPはNDI DLL、NDIライセンス文書、`NDI-Runtime-Notice.txt` を含んでいる
+- NDI同梱ZIPの `package-verification.json` で `ndi_runtime.included` が `true` である
 - LGPL runtime source ZIPをRelease assetとして同時に置く
 - 公開テキストにローカル絶対パスやユーザー名が残っていない
 
 ## Release noteに書くこと
 
-- このReleaseはDraft Prereleaseであること
+- このReleaseはPrereleaseであること
 - 標準ZIPはNDI runtimeを含まないこと
-- NDI同梱ZIPはNDI再配布条件を確認できた場合だけ提供すること
+- NDI同梱ZIPはNDI License Agreement、`Processing.NDI.Lib.Licenses.txt`、`NDI-Runtime-Notice.txt` を含み、NDI DLLをアプリフォルダに配置していること
 - FFmpeg / libmpvはLGPL構成の自前ビルドであること
 - 対応source archive、build logs、manifestをsource ZIPとして同時配布していること
 - `package-verification.json` で同梱バイナリとSHA-256を確認できること
