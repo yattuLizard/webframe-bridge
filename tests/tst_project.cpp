@@ -343,7 +343,9 @@ private slots:
         const QString runtimeBuildScriptText = QString::fromUtf8(runtimeBuildScript.readAll());
         QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("mingw-w64-x86_64-lua51")));
         QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("-Dlua=lua5.1")));
+        QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("Test-PathWithinRoot")));
         QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("-Dlua=disabled")));
+        QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("workRootFull.StartsWith")));
 
         const QString mpvRenderWidgetPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
             + QStringLiteral("/src/MpvRenderWidget.cpp");

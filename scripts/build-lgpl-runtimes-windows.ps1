@@ -47,6 +47,22 @@ function Get-RelativePathCompat {
     return [System.Uri]::UnescapeDataString($relativeUri.ToString()).Replace("/", "\")
 }
 
+function Test-PathWithinRoot {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    $relative = Get-RelativePathCompat -Root $Root -Path $Path
+    if ($relative.Length -eq 0 -or $relative -eq "." -or $relative -eq "..") {
+        return $false
+    }
+    if ($relative.StartsWith(".." + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::Ordinal)) {
+        return $false
+    }
+    return -not [System.IO.Path]::IsPathRooted($relative)
+}
+
 function Set-Utf8NoBomFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
@@ -136,7 +152,7 @@ $sourceOfferDir = Join-Path $workRootFull "source-offer"
 
 if ($Clean -and (Test-Path -LiteralPath $workRootFull)) {
     $repoFull = [System.IO.Path]::GetFullPath($repoRoot)
-    if (-not $workRootFull.StartsWith($repoFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if (-not (Test-PathWithinRoot -Root $repoFull -Path $workRootFull)) {
         throw "Refusing to clean a directory outside the repository: $workRootFull"
     }
     Remove-Item -LiteralPath $workRootFull -Recurse -Force

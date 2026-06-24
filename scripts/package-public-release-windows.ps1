@@ -656,10 +656,7 @@ function Copy-Msys2LicenseDirectories {
         }
     }
 
-    return [ordered]@{
-        included = $false
-        reason = "MSYS2 MinGW64 license directory was not found beside the runtime dependency search paths."
-    }
+    throw "MSYS2 MinGW64 license directory was not found beside the runtime dependency search paths."
 }
 
 function Test-NoForbiddenRuntimeDependencyNames {
