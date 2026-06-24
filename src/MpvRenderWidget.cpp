@@ -139,6 +139,7 @@ void addDllSearchDirectoryForLibrary(const QString& libraryPath)
         Logger::instance().warning(QStringLiteral("Failed to add libmpv DLL search path: %1").arg(directoryPath));
     }
 }
+
 #endif
 
 void appendAbsoluteExecutable(QStringList& candidates, const QString& path)
@@ -481,27 +482,43 @@ bool MpvRenderWidget::ensureMpvHandle()
         return false;
     }
 
+    Logger::instance().info(QStringLiteral("Creating libmpv render handle."));
     m_handle = m_mpvCreate();
     if (!m_handle) {
         emit warningRaised(QStringLiteral("mpv_create failed."));
         return false;
     }
 
-    m_mpvSetOptionString(m_handle, "terminal", "no");
-    m_mpvSetOptionString(m_handle, "msg-level", "all=v");
-    m_mpvSetOptionString(m_handle, "ytdl", "yes");
-    m_mpvSetOptionString(m_handle, "keep-open", "yes");
-    m_mpvSetOptionString(m_handle, "force-window", "no");
-    m_mpvSetOptionString(m_handle, "vo", "libmpv");
-    m_mpvSetOptionString(m_handle, "hwdec", "auto-safe");
+    Logger::instance().info(QStringLiteral("Configuring libmpv render options."));
+    const auto setMpvOption = [this](const char* name, const char* value) {
+        const int optionResult = m_mpvSetOptionString(m_handle, name, value);
+        if (optionResult < 0) {
+            Logger::instance().warning(QStringLiteral("libmpv option failed: %1=%2 (%3)")
+                                           .arg(QString::fromLatin1(name),
+                                                QString::fromLatin1(value),
+                                                errorText(optionResult)));
+        }
+        return optionResult >= 0;
+    };
+
+    setMpvOption("terminal", "no");
+    setMpvOption("config", "no");
+    setMpvOption("msg-level", "all=v");
+    setMpvOption("load-scripts", "yes");
+    setMpvOption("ytdl", "yes");
+    setMpvOption("keep-open", "yes");
+    setMpvOption("force-window", "no");
+    setMpvOption("vo", "libmpv");
+    setMpvOption("hwdec", "auto-safe");
 
     const QString youtubeResolver = resolvedYoutubeResolver();
     if (!youtubeResolver.isEmpty()) {
         const QByteArray scriptOptions = QByteArrayLiteral("ytdl_hook-ytdl_path=")
             + QDir::toNativeSeparators(youtubeResolver).toUtf8();
-        m_mpvSetOptionString(m_handle, "script-opts", scriptOptions.constData());
+        setMpvOption("script-opts", scriptOptions.constData());
     }
 
+    Logger::instance().info(QStringLiteral("Initializing libmpv render runtime."));
     const int result = m_mpvInitialize(m_handle);
     if (result < 0) {
         emit warningRaised(QStringLiteral("mpv_initialize failed: %1").arg(errorText(result)));
@@ -557,6 +574,7 @@ bool MpvRenderWidget::loadLibrary()
     }
 
     const QStringList candidates = mpvLibraryCandidates();
+    QStringList failures;
     for (const QString& candidate : candidates) {
 #if defined(Q_OS_WIN)
         addDllSearchDirectoryForLibrary(candidate);
@@ -566,9 +584,10 @@ bool MpvRenderWidget::loadLibrary()
             Logger::instance().info(QStringLiteral("Loaded libmpv render runtime: %1").arg(candidate));
             return true;
         }
+        failures.append(QStringLiteral("%1 (%2)").arg(candidate, m_library.errorString()));
     }
 
-    emit warningRaised(QStringLiteral("Failed to load libmpv render runtime. Tried: %1").arg(candidates.join(QStringLiteral(", "))));
+    emit warningRaised(QStringLiteral("Failed to load libmpv render runtime. Tried: %1").arg(failures.join(QStringLiteral(", "))));
     return false;
 }
 

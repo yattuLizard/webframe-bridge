@@ -879,6 +879,312 @@ function Test-QtRuntimeDeployment {
     }
 }
 
+function Get-BundledFfmpegRuntimeDllNames {
+    return @(
+        "avcodec-61.dll",
+        "avdevice-61.dll",
+        "avfilter-10.dll",
+        "avformat-61.dll",
+        "avutil-59.dll",
+        "swresample-5.dll",
+        "swscale-8.dll"
+    )
+}
+
+function Get-BundledMingwRuntimeDllNames {
+    return @(
+        "libgcc_s_seh-1.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll"
+    )
+}
+
+function Get-PrivateMingwRuntimeDllMap {
+    return [ordered]@{
+        "libgcc_s_seh-1.dll" = "fb_gcc_s_seh-1.dll"
+        "libstdc++-6.dll" = "fbstdcxx-6.dll"
+        "libwinpthread-1.dll" = "fbwinpthread-1.dll"
+    }
+}
+
+function Replace-QtFfmpegMediaRuntime {
+    param(
+        [Parameter(Mandatory = $true)][string]$AppDir,
+        [Parameter(Mandatory = $true)][string]$SourceDir
+    )
+
+    $removed = @()
+    $ffmpegMediaPlugin = "multimedia\ffmpegmediaplugin.dll"
+    $ffmpegMediaPluginPath = Join-Path $AppDir $ffmpegMediaPlugin
+    if (Test-Path -LiteralPath $ffmpegMediaPluginPath) {
+        $item = Get-Item -LiteralPath $ffmpegMediaPluginPath
+        $removed += [ordered]@{
+            path = "app/" + $ffmpegMediaPlugin.Replace("\", "/")
+            size_bytes = $item.Length
+        }
+        Remove-Item -LiteralPath $ffmpegMediaPluginPath -Force
+    }
+
+    $rootFfmpegPatterns = @(
+        "avcodec-*.dll",
+        "avdevice-*.dll",
+        "avfilter-*.dll",
+        "avformat-*.dll",
+        "avutil-*.dll",
+        "postproc-*.dll",
+        "swresample-*.dll",
+        "swscale-*.dll"
+    )
+
+    foreach ($pattern in $rootFfmpegPatterns) {
+        Get-ChildItem -LiteralPath $AppDir -File -Filter $pattern -ErrorAction SilentlyContinue | ForEach-Object {
+            $removed += [ordered]@{
+                path = "app/" + $_.Name
+                size_bytes = $_.Length
+            }
+            Remove-Item -LiteralPath $_.FullName -Force
+        }
+    }
+
+    $replaced = @()
+    foreach ($name in (Get-BundledFfmpegRuntimeDllNames)) {
+        $source = Join-Path $SourceDir $name
+        if (-not (Test-Path -LiteralPath $source)) {
+            throw "Required LGPL FFmpeg runtime DLL was not found for app root replacement: $source"
+        }
+
+        $target = Join-Path $AppDir $name
+        Copy-Item -LiteralPath $source -Destination $target -Force
+        $item = Get-Item -LiteralPath $target
+        $replaced += [ordered]@{
+            path = "app/" + $name
+            size_bytes = $item.Length
+            sha256 = Get-FileSha256 $target
+        }
+    }
+
+    return [ordered]@{
+        removed = $removed
+        replaced_root_runtime = $replaced
+        reason = "Replaced Qt FFmpeg media runtime in app root with the bundled LGPL FFmpeg DLLs so libmpv resolves a matching ABI."
+    }
+}
+
+function Rename-ImportedDllNameInBinary {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)]$RenameMap
+    )
+
+    $encoding = [System.Text.Encoding]::GetEncoding(28591)
+    $text = $encoding.GetString([System.IO.File]::ReadAllBytes($Path))
+    $changed = $false
+    $changes = @()
+    foreach ($originalName in $RenameMap.Keys) {
+        $privateName = [string]$RenameMap[$originalName]
+        if ($privateName.Length -gt $originalName.Length) {
+            throw "Private DLL name must not be longer than original import name: $privateName > $originalName"
+        }
+
+        $count = 0
+        $index = $text.IndexOf($originalName, [System.StringComparison]::Ordinal)
+        while ($index -ge 0) {
+            $count++
+            $index = $text.IndexOf($originalName, $index + $originalName.Length, [System.StringComparison]::Ordinal)
+        }
+
+        if ($count -gt 0) {
+            $padding = [string][char]0 * ($originalName.Length - $privateName.Length)
+            $text = $text.Replace($originalName, $privateName + $padding)
+            $changed = $true
+            $changes += [ordered]@{
+                from = $originalName
+                to = $privateName
+                occurrences = $count
+            }
+        }
+    }
+
+    if ($changed) {
+        [System.IO.File]::WriteAllBytes($Path, $encoding.GetBytes($text))
+    }
+
+    return $changes
+}
+
+function Enable-PrivateMingwRuntimeForDirectory {
+    param(
+        [Parameter(Mandatory = $true)][string]$Directory,
+        [Parameter(Mandatory = $true)][string]$SourceDir,
+        [Parameter(Mandatory = $true)]$RenameMap,
+        [string[]]$PatchPaths = @(),
+        [switch]$RemoveOriginals
+    )
+
+    $privateRuntimeFiles = @()
+    $privateRuntimeFilePaths = @()
+    foreach ($originalName in $RenameMap.Keys) {
+        $privateName = [string]$RenameMap[$originalName]
+        $source = Join-Path $SourceDir $originalName
+        if (-not (Test-Path -LiteralPath $source)) {
+            throw "Required MinGW runtime DLL was not found for private runtime alias: $source"
+        }
+
+        $target = Join-Path $Directory $privateName
+        Copy-Item -LiteralPath $source -Destination $target -Force
+        $privateRuntimeFilePaths += $target
+        $privateRuntimeFiles += [ordered]@{
+            path = $target.Substring($stagingDir.Length + 1).Replace("\", "/")
+            source = $source
+            sha256 = Get-FileSha256 $target
+        }
+    }
+
+    $patchedBinaries = @()
+    $candidatePatchPaths = @()
+    $explicitPatchPaths = @($PatchPaths)
+    if ($explicitPatchPaths.Count -gt 0) {
+        $candidatePatchPaths += $explicitPatchPaths
+    } else {
+        $candidatePatchPaths += @(Get-ChildItem -LiteralPath $Directory -File | Where-Object {
+            $_.Extension -in @(".exe", ".dll")
+        } | ForEach-Object { $_.FullName })
+    }
+    $candidatePatchPaths += $privateRuntimeFilePaths
+    foreach ($path in ($candidatePatchPaths | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            throw "Runtime import patch target was not found: $path"
+        }
+        $changes = @(Rename-ImportedDllNameInBinary -Path $path -RenameMap $RenameMap)
+        if ($changes.Count -gt 0) {
+            $patchedBinaries += [ordered]@{
+                path = $path.Substring($stagingDir.Length + 1).Replace("\", "/")
+                changes = $changes
+                sha256 = Get-FileSha256 $path
+            }
+        }
+    }
+
+    if ($RemoveOriginals) {
+        foreach ($originalName in $RenameMap.Keys) {
+            $originalPath = Join-Path $Directory $originalName
+            if (Test-Path -LiteralPath $originalPath) {
+                Remove-Item -LiteralPath $originalPath -Force
+            }
+        }
+    }
+
+    return [ordered]@{
+        private_runtime_files = $privateRuntimeFiles
+        patched_binaries = $patchedBinaries
+    }
+}
+
+function Test-RootMpvFfmpegRuntimeAlignment {
+    param(
+        [Parameter(Mandatory = $true)][string]$AppDir,
+        [Parameter(Mandatory = $true)][string]$MpvDir
+    )
+
+    $matched = @()
+    foreach ($name in (Get-BundledFfmpegRuntimeDllNames)) {
+        $rootPath = Join-Path $AppDir $name
+        $mpvPath = Join-Path $MpvDir $name
+        if (-not (Test-Path -LiteralPath $rootPath)) {
+            throw "App root FFmpeg runtime DLL was not found: $rootPath"
+        }
+        if (-not (Test-Path -LiteralPath $mpvPath)) {
+            throw "mpv FFmpeg runtime DLL was not found: $mpvPath"
+        }
+
+        $rootHash = Get-FileSha256 $rootPath
+        $mpvHash = Get-FileSha256 $mpvPath
+        if ($rootHash -ne $mpvHash) {
+            throw "App root FFmpeg runtime DLL does not match app/mpv for ${name}: root $rootHash, mpv $mpvHash"
+        }
+
+        $matched += [ordered]@{
+            path = "app/" + $name
+            mpv_path = "app/mpv/" + $name
+            sha256 = $rootHash
+        }
+    }
+
+    return [ordered]@{
+        matched = $true
+        files = $matched
+    }
+}
+
+function Enable-PrivateMingwRuntimeAliases {
+    param(
+        [Parameter(Mandatory = $true)][string]$AppDir,
+        [Parameter(Mandatory = $true)][string]$FfmpegDir,
+        [Parameter(Mandatory = $true)][string]$MpvDir
+    )
+
+    $renameMap = Get-PrivateMingwRuntimeDllMap
+    $appRootPatchPaths = @(Get-BundledFfmpegRuntimeDllNames | ForEach-Object { Join-Path $AppDir $_ })
+    $rootRuntime = Enable-PrivateMingwRuntimeForDirectory `
+        -Directory $AppDir `
+        -SourceDir $MpvDir `
+        -RenameMap $renameMap `
+        -PatchPaths $appRootPatchPaths
+    $ffmpegRuntime = Enable-PrivateMingwRuntimeForDirectory `
+        -Directory $FfmpegDir `
+        -SourceDir $MpvDir `
+        -RenameMap $renameMap `
+        -RemoveOriginals
+    $mpvRuntime = Enable-PrivateMingwRuntimeForDirectory `
+        -Directory $MpvDir `
+        -SourceDir $MpvDir `
+        -RenameMap $renameMap `
+        -RemoveOriginals
+
+    return [ordered]@{
+        rename_map = $renameMap
+        app_root = $rootRuntime
+        ffmpeg = $ffmpegRuntime
+        mpv = $mpvRuntime
+        reason = "Aliased bundled MinGW runtime DLL imports so mpv/FFmpeg do not bind to Qt's app-root MinGW runtime DLLs."
+    }
+}
+
+function Test-PrivateMingwRuntimeImports {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$Paths,
+        [Parameter(Mandatory = $true)][string]$ObjdumpExe
+    )
+
+    $originalNames = @(Get-BundledMingwRuntimeDllNames)
+    $privateNames = @((Get-PrivateMingwRuntimeDllMap).Values)
+    $verified = @()
+    foreach ($path in $Paths) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            continue
+        }
+
+        $imports = @(Get-ImportedDllNames -BinaryPath $path -ObjdumpExe $ObjdumpExe)
+        foreach ($originalName in $originalNames) {
+            if ($imports -contains $originalName) {
+                throw "Bundled runtime binary still imports the public MinGW runtime name ${originalName}: $path"
+            }
+        }
+
+        $privateImports = @($imports | Where-Object { $privateNames -contains $_ })
+        if ($privateImports.Count -gt 0) {
+            $verified += [ordered]@{
+                path = $path.Substring($stagingDir.Length + 1).Replace("\", "/")
+                private_imports = $privateImports
+            }
+        }
+    }
+
+    return [ordered]@{
+        verified = $verified
+    }
+}
+
 function Write-LauncherScripts {
     param([Parameter(Mandatory = $true)][string]$StagingDir)
 
@@ -1081,6 +1387,14 @@ $stripTargets = @((Join-Path $appDir "WebFrameBridge.exe"))
 $stripTargets += @(Get-ChildItem -LiteralPath $ffmpegDir -File | Where-Object { $_.Extension -in @(".exe", ".dll") } | ForEach-Object { $_.FullName })
 $stripTargets += @(Get-ChildItem -LiteralPath $mpvDir -File | Where-Object { $_.Extension -eq ".dll" } | ForEach-Object { $_.FullName })
 Invoke-StripPackagedBinaries -StripExe $stripExe -Paths $stripTargets
+$qtFfmpegMediaRuntimeInfo = Replace-QtFfmpegMediaRuntime -AppDir $appDir -SourceDir $mpvDir
+$privateMingwRuntimeInfo = Enable-PrivateMingwRuntimeAliases -AppDir $appDir -FfmpegDir $ffmpegDir -MpvDir $mpvDir
+$ffmpegRuntimeAlignment = Test-RootMpvFfmpegRuntimeAlignment -AppDir $appDir -MpvDir $mpvDir
+$privateRuntimeImportCheckPaths = @()
+$privateRuntimeImportCheckPaths += @(Get-BundledFfmpegRuntimeDllNames | ForEach-Object { Join-Path $appDir $_ })
+$privateRuntimeImportCheckPaths += @(Get-ChildItem -LiteralPath $ffmpegDir -File | Where-Object { $_.Extension -in @(".exe", ".dll") } | ForEach-Object { $_.FullName })
+$privateRuntimeImportCheckPaths += @(Get-ChildItem -LiteralPath $mpvDir -File | Where-Object { $_.Extension -eq ".dll" } | ForEach-Object { $_.FullName })
+$privateMingwRuntimeImportInfo = Test-PrivateMingwRuntimeImports -Paths $privateRuntimeImportCheckPaths -ObjdumpExe $objdumpExe
 
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $stagingDir -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "THIRD_PARTY_NOTICES.md") -Destination $stagingDir -Force
@@ -1116,6 +1430,8 @@ $embeddedStringCheckPaths = @(
     (Join-Path $mpvDir "libmpv-2.dll"),
     (Join-Path $ffmpegDir "ffmpeg.exe")
 )
+$embeddedStringCheckPaths += @(Get-BundledFfmpegRuntimeDllNames | ForEach-Object { Join-Path $appDir $_ })
+$embeddedStringCheckPaths += @((Get-PrivateMingwRuntimeDllMap).Values | ForEach-Object { Join-Path $appDir $_ })
 if ($IncludeNdiRuntime) {
     $embeddedStringCheckPaths += (Join-Path $appDir "Processing.NDI.Lib.x64.dll")
 }
@@ -1132,6 +1448,10 @@ $verification = [ordered]@{
     runtime_manifest = $publicManifest
     runtime_dependency_search_dirs = $runtimeDependencySearchDirs
     qt_runtime = $qtRuntimeInfo
+    qt_ffmpeg_media_runtime = $qtFfmpegMediaRuntimeInfo
+    private_mingw_runtime = $privateMingwRuntimeInfo
+    private_mingw_runtime_imports = $privateMingwRuntimeImportInfo
+    ffmpeg_runtime_alignment = $ffmpegRuntimeAlignment
     copied_runtime_dependencies = [ordered]@{
         ffmpeg = $ffmpegDependencies
         mpv = $mpvDependencies

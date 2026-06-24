@@ -56,8 +56,10 @@ If a release package uses a GPL libmpv build instead of an LGPL-compatible build
 ## MinGW runtime
 
 - Standard package use: runtime DLLs required by the MinGW build
-- Components: `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`
+- Components: `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, and private aliased copies such as `fbstdcxx-6.dll`, `fb_gcc_s_seh-1.dll`, and `fbwinpthread-1.dll`
 - License texts: `licenses/GPL-3.0.txt`, `licenses/GCC-Runtime-Library-Exception-3.1.txt`, `licenses/MinGW-w64-runtime.txt`
+
+The Windows package keeps the Qt MinGW runtime names intact for Qt and WebFrameBridge. To avoid a same-process DLL name collision with the MSYS2 MinGW runtime required by the bundled FFmpeg/libmpv dependency set, `scripts/package-public-release-windows.ps1` creates private aliased copies of the MSYS2 MinGW runtime DLLs and rewrites only the bundled FFmpeg/libmpv-side import names to those private names. The rewrite is recorded in `package-verification.json` under `private_mingw_runtime` and `private_mingw_runtime_imports`.
 
 ## MSYS2 MinGW64 runtime dependencies
 

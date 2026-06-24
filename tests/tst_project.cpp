@@ -309,12 +309,13 @@ private slots:
         QVERIFY2(policyFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(policyPath));
 
         const QString policy = QString::fromUtf8(policyFile.readAll());
-        QVERIFY(policy.contains(QStringLiteral("LGPL自前ビルドruntime")));
+        QVERIFY(policy.contains(QStringLiteral("LGPL 自前ビルド runtime")));
         QVERIFY(policy.contains(QStringLiteral("scripts/build-lgpl-runtimes-windows.ps1")));
         QVERIFY(policy.contains(QStringLiteral("MSYS2 MinGW64 DLL")));
         QVERIFY(policy.contains(QStringLiteral("licenses/MSYS2-MinGW64/")));
         QVERIFY(policy.contains(QStringLiteral("--disable-gpl")));
         QVERIFY(policy.contains(QStringLiteral("-Dgpl=false")));
+        QVERIFY(policy.contains(QStringLiteral("private DLL 名")));
         QVERIFY(policy.contains(QStringLiteral("NDI runtime DLL")));
         QVERIFY(!policy.contains(QStringLiteral("繝")));
         QVERIFY(!policy.contains(QStringLiteral("郢")));
@@ -331,6 +332,15 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenEmbeddedReleaseStrings")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Replace-QtFfmpegMediaRuntime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Enable-PrivateMingwRuntimeAliases")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Rename-ImportedDllNameInBinary")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-RootMpvFfmpegRuntimeAlignment")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-PrivateMingwRuntimeImports")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("qt_ffmpeg_media_runtime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("private_mingw_runtime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("ffmpeg_runtime_alignment")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("private_mingw_runtime_imports")));
         QVERIFY(packageScriptText.contains(QStringLiteral("ConvertTo-PublicJsonValue")));
         QVERIFY(packageScriptText.contains(QStringLiteral("MakeRelativeUri")));
         QVERIFY(packageScriptText.contains(QStringLiteral("SourcePackageName")));
