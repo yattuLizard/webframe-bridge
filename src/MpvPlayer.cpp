@@ -12,6 +12,13 @@
 #include <QUrl>
 #include <QWidget>
 
+#if defined(Q_OS_WIN)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace framebridge {
 
 namespace {
@@ -88,6 +95,22 @@ QStringList mpvLibraryCandidates()
     candidates.removeDuplicates();
     return candidates;
 }
+
+#if defined(Q_OS_WIN)
+void addDllSearchDirectoryForLibrary(const QString& libraryPath)
+{
+    const QFileInfo libraryInfo(libraryPath);
+    const QString directoryPath = libraryInfo.absolutePath();
+    if (directoryPath.isEmpty()) {
+        return;
+    }
+
+    const std::wstring nativePath = QDir::toNativeSeparators(directoryPath).toStdWString();
+    if (!SetDllDirectoryW(nativePath.c_str())) {
+        Logger::instance().warning(QStringLiteral("Failed to add libmpv DLL search path: %1").arg(directoryPath));
+    }
+}
+#endif
 
 QStringList youtubeResolverNames()
 {
@@ -285,6 +308,9 @@ bool MpvPlayer::loadLibrary()
 
     const QStringList candidates = mpvLibraryCandidates();
     for (const QString& candidate : candidates) {
+#if defined(Q_OS_WIN)
+        addDllSearchDirectoryForLibrary(candidate);
+#endif
         m_library.setFileName(candidate);
         if (m_library.load()) {
             Logger::instance().info(QStringLiteral("Loaded libmpv: %1").arg(candidate));

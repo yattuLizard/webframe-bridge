@@ -331,6 +331,7 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));
         QVERIFY(packageScriptText.contains(QStringLiteral("ConvertTo-PublicJsonValue")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("MakeRelativeUri")));
         QVERIFY(packageScriptText.contains(QStringLiteral("SourcePackageName")));
         QVERIFY(packageScriptText.contains(QStringLiteral("IncludeNdiRuntime")));
 
@@ -343,6 +344,13 @@ private slots:
         QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("mingw-w64-x86_64-lua51")));
         QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("-Dlua=lua5.1")));
         QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("-Dlua=disabled")));
+
+        const QString mpvRenderWidgetPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/src/MpvRenderWidget.cpp");
+        QFile mpvRenderWidget(mpvRenderWidgetPath);
+        QVERIFY2(mpvRenderWidget.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mpvRenderWidgetPath));
+        const QString mpvRenderWidgetText = QString::fromUtf8(mpvRenderWidget.readAll());
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("SetDllDirectoryW")));
     }
 
     void localAudioOutputScalesFloatFrames()

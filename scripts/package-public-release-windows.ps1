@@ -56,7 +56,25 @@ function Assert-SafeChildPath {
 
     $parentFull = Resolve-FullPath $Parent
     $childFull = Resolve-FullPath $Child
-    if (-not $childFull.StartsWith($parentFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $parentWithSeparator = $parentFull
+    if (-not $parentWithSeparator.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
+        $parentWithSeparator += [System.IO.Path]::DirectorySeparatorChar
+    }
+
+    $parentUri = [System.Uri]::new($parentWithSeparator)
+    $childUri = [System.Uri]::new($childFull)
+    $relativeUri = $parentUri.MakeRelativeUri($childUri)
+    $normalizedRelative = [System.Uri]::UnescapeDataString($relativeUri.ToString())
+    $normalizedRelative = $normalizedRelative.Replace(
+        [System.IO.Path]::AltDirectorySeparatorChar,
+        [System.IO.Path]::DirectorySeparatorChar)
+
+    $escapesParent = $relativeUri.IsAbsoluteUri
+    $escapesParent = $escapesParent -or $normalizedRelative.Length -eq 0
+    $escapesParent = $escapesParent -or $normalizedRelative -eq ".."
+    $escapesParent = $escapesParent -or $normalizedRelative.StartsWith(".." + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::Ordinal)
+    $escapesParent = $escapesParent -or [System.IO.Path]::IsPathRooted($normalizedRelative)
+    if ($escapesParent) {
         throw "Refusing to operate outside ${parentFull}: $childFull"
     }
 }
