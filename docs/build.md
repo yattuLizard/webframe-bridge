@@ -61,7 +61,7 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
 
 ## Windows標準ZIP
 
-標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。展開後は `app\WebFrameBridge.exe` を起動してください。
+標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。展開後はZIP直下の `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。
 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
@@ -115,6 +115,7 @@ NDI DLLは `app/` に置き、Windows system pathへインストールしませ�
 - `runtime-manifest.json` に `license_mode: LGPL` と `-Dgpl=false` がある
 - コピーされたruntime dependency名に `x264`、`x265`、`libxvid`、`xvidcore` がない
 - ZIPに `app/Qt6Core.dll` と `app/platforms/qwindows.dll` が含まれる
+- ZIPに `START_HERE.txt`、`Start-WebFrameBridge.cmd`、`Run-WebFrameBridge-Debug.cmd` が含まれる
 - ZIPに `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` が含まれる
 
 ローカル開発用の既存build出力や証跡不明のruntimeは公開ZIPに含めません。

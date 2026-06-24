@@ -832,6 +832,75 @@ function Test-QtRuntimeDeployment {
     }
 }
 
+function Write-LauncherScripts {
+    param([Parameter(Mandatory = $true)][string]$StagingDir)
+
+    $startHere = @"
+WebFrameBridge Windows package
+=============================
+
+Do not run WebFrameBridge.exe directly from inside the ZIP viewer.
+Extract the whole ZIP first, then run:
+
+  Start-WebFrameBridge.cmd
+
+The application executable is:
+
+  app\WebFrameBridge.exe
+
+If nothing appears, run:
+
+  Run-WebFrameBridge-Debug.cmd
+
+That debug launcher keeps a console window open and prints the exit code.
+"@
+
+    $startScript = @"
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist "app\WebFrameBridge.exe" (
+  echo WebFrameBridge was not found.
+  echo.
+  echo Please extract the whole ZIP first, then run this file from the extracted folder.
+  echo Do not run files directly from inside the ZIP viewer.
+  pause
+  exit /b 1
+)
+set "PATH=%CD%\app;%CD%\app\mpv;%CD%\app\ffmpeg;%PATH%"
+start "" "%CD%\app\WebFrameBridge.exe" %*
+"@
+
+    $debugScript = @"
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist "app\WebFrameBridge.exe" (
+  echo WebFrameBridge was not found.
+  echo.
+  echo Please extract the whole ZIP first, then run this file from the extracted folder.
+  echo Do not run files directly from inside the ZIP viewer.
+  pause
+  exit /b 1
+)
+set "PATH=%CD%\app;%CD%\app\mpv;%CD%\app\ffmpeg;%PATH%"
+echo Starting WebFrameBridge...
+echo Working directory: %CD%
+echo.
+"%CD%\app\WebFrameBridge.exe" %*
+set EXITCODE=%ERRORLEVEL%
+echo.
+echo WebFrameBridge exited with code %EXITCODE%.
+echo Logs are usually under %%APPDATA%%\WebFrameBridge\WebFrameBridge\logs\WebFrameBridge.log
+pause
+exit /b %EXITCODE%
+"@
+
+    Set-Content -LiteralPath (Join-Path $StagingDir "START_HERE.txt") -Value $startHere -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $StagingDir "Start-WebFrameBridge.cmd") -Value $startScript -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $StagingDir "Run-WebFrameBridge-Debug.cmd") -Value $debugScript -Encoding ASCII
+}
+
 function New-SourceOfferArchive {
     param(
         [Parameter(Mandatory = $true)][string]$RuntimeBuildRoot,
@@ -990,6 +1059,7 @@ if ($IncludeNdiRuntime) {
 
 New-Item -ItemType Directory -Force -Path (Join-Path $stagingDir "docs") | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot "docs\public-release.md") -Destination (Join-Path $stagingDir "docs\public-release.md") -Force
+Write-LauncherScripts -StagingDir $stagingDir
 
 $verification = [ordered]@{
     package = $PackageName
@@ -1006,6 +1076,20 @@ $verification = [ordered]@{
     yt_dlp = $ytDlpPackageInfo
     spout2_runtime = $spout2PackageInfo
     ndi_runtime = $ndiPackageInfo
+    launchers = @(
+        [ordered]@{
+            path = "START_HERE.txt"
+            sha256 = Get-FileSha256 (Join-Path $stagingDir "START_HERE.txt")
+        },
+        [ordered]@{
+            path = "Start-WebFrameBridge.cmd"
+            sha256 = Get-FileSha256 (Join-Path $stagingDir "Start-WebFrameBridge.cmd")
+        },
+        [ordered]@{
+            path = "Run-WebFrameBridge-Debug.cmd"
+            sha256 = Get-FileSha256 (Join-Path $stagingDir "Run-WebFrameBridge-Debug.cmd")
+        }
+    )
 }
 $publicVerification = ConvertTo-PublicJsonValue $verification
 $publicVerification | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $stagingDir "package-verification.json") -Encoding UTF8

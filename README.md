@@ -14,7 +14,7 @@ WebFrameBridgeは、URL動画をQt 6 GUIで読み込み、libmpv render APIで�
 
 ## すぐ試す
 
-公開ZIPを使う場合は、ZIPを展開して `app\WebFrameBridge.exe` を起動してください。標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
+公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
 
 実SDK入りのNDI/Spout2出力を確認する場合:
 
