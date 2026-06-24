@@ -95,6 +95,8 @@ QStringList mpvLibraryCandidates()
     const QDir appDir(QCoreApplication::applicationDirPath());
     appendLibraryDirectory(candidates, appDir.absolutePath());
     appendLibraryDirectory(candidates, appDir.filePath(QStringLiteral("mpv")));
+    appendLibraryDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/mpvnet")));
+    appendLibraryDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/mpv")));
     appendLibraryDirectory(candidates, appDir.filePath(QStringLiteral("../mpvnet")));
     appendLibraryDirectory(candidates, appDir.filePath(QStringLiteral("../mpv")));
 
@@ -153,6 +155,7 @@ QString resolvedYoutubeResolver()
     const QDir appDir(QCoreApplication::applicationDirPath());
     appendExecutableDirectory(candidates, appDir.absolutePath());
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("yt-dlp")));
+    appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/yt-dlp")));
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../yt-dlp")));
 
     for (const QString& executableName : youtubeResolverNames()) {

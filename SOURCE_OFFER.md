@@ -29,13 +29,15 @@ FFmpeg backend DLL names are kept in their deployed form. The standard package d
 
 ## libmpv
 
-- Standard package use: dynamic `libmpv-2.dll`
+- Standard package use: dynamic `app/mpv/libmpv-2.dll`
 - Required standard package license mode: LGPLv2.1-or-later compatible libmpv build
 - Upstream source: <https://github.com/mpv-player/mpv>
 - License notes: <https://github.com/mpv-player/mpv/blob/master/Copyright>
 - Local license texts: `licenses/LGPL-2.1.txt`, `licenses/GPL-2.0.txt`
 
-Users may replace `libmpv-2.dll` in the application directory with an ABI-compatible libmpv build. If a release package uses a GPL libmpv build instead of an LGPL-compatible build, that release must say so in its release notes and include the corresponding GPL source offer for the exact binary.
+The Windows public package uses `scripts/build-lgpl-runtimes-windows.ps1` to build libmpv from the `mpv-player/mpv` source tag recorded in `runtime-manifest.json`. The build sets `-Dgpl=false` and links against the same LGPL FFmpeg runtime recorded in that manifest. Users may replace `app/mpv/libmpv-2.dll` and the DLLs beside it with ABI-compatible LGPL-compatible builds.
+
+If a release package uses a GPL libmpv build instead of an LGPL-compatible build, that release must say so in its release notes and include the corresponding GPL source offer for the exact binary.
 
 ## yt-dlp
 
@@ -57,18 +59,32 @@ Users may replace `libmpv-2.dll` in the application directory with an ABI-compat
 - Components: `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`
 - License texts: `licenses/GPL-3.0.txt`, `licenses/GCC-Runtime-Library-Exception-3.1.txt`, `licenses/MinGW-w64-runtime.txt`
 
+## MSYS2 MinGW64 runtime dependencies
+
+The Windows package script recursively copies DLL dependencies needed by `app/mpv/libmpv-2.dll` and `app/ffmpeg/ffmpeg.exe` from the audited MSYS2 MinGW64 environment. Exact file names, source paths, and SHA-256 hashes are recorded in `package-verification.json`.
+
+The package also includes the MSYS2 MinGW64 license directories under `licenses/MSYS2-MinGW64/`. For source code and package metadata for these dependencies, use the MSYS2 package database and upstream project links corresponding to the package names in that directory.
+
+MSYS2 package database: <https://packages.msys2.org/>
+
 ## NDI runtime
 
-The standard public package does not include NDI runtime libraries. WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output is enabled.
-
-A separate NDI-enabled package may bundle `Processing.NDI.Lib.x64.dll` from the NDI SDK `Bin/x64` directory when the package follows the NDI SDK License Agreement and SDK Documentation distribution requirements. That package must include the adjacent `Processing.NDI.Lib.Licenses.txt` file and the NDI SDK License Agreement supplied with the SDK/runtime under `licenses/NDI/`.
-
-NDI® is a registered trademark of Vizrt NDI AB.
+The standard public package does not include NDI runtime libraries. WebFrameBridge can dynamically load a user-installed NDI runtime when NDI output is enabled. A separate NDI-enabled package that bundles NDI runtime files must follow the NDI SDK/runtime redistribution terms and include the applicable NDI license material from the SDK.
 
 NDI SDK information: <https://ndi.video/for-developers/ndi-sdk/>
 
 ## FFmpeg command-line executable
 
-The standard public package does not bundle an FFmpeg command-line executable. WebFrameBridge can use a user-installed FFmpeg executable for thumbnail generation when one is found through the documented search paths.
+The standard public package does not bundle the local development `build-real/ffmpeg.exe`. WebFrameBridge can use a user-installed FFmpeg executable for thumbnail generation when one is found through the documented search paths.
 
-If a release bundles an FFmpeg executable, the release must identify the exact FFmpeg binary, license mode, configure line, and matching source archive. A GPL-enabled FFmpeg executable must be distributed with GPL-compliant source and license materials.
+The Windows public package bundles `app/ffmpeg/ffmpeg.exe` only when it was built by `scripts/build-lgpl-runtimes-windows.ps1` or an equivalent audited process. The configured FFmpeg build must not use `--enable-gpl`, `--enable-nonfree`, `--enable-libx264`, `--enable-libx265`, or `--enable-libxvid`. `scripts/package-public-release-windows.ps1` checks `ffmpeg.exe -L` and `ffmpeg.exe -version` before creating the ZIP.
+
+Each binary release must publish a matching source ZIP beside the binary ZIP. The source ZIP contains:
+
+- FFmpeg source archive for the exact commit recorded in `runtime-manifest.json`
+- mpv source archive for the exact commit recorded in `runtime-manifest.json`
+- `ffmpeg-changes.diff` and `mpv-changes.diff`
+- configure/Meson logs and options
+- `runtime-manifest.json`
+
+If a release bundles a GPL-enabled FFmpeg executable, that release is not the standard public package and must be distributed with GPL-compliant source and license materials.

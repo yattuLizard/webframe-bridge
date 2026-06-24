@@ -1,72 +1,133 @@
-# Public release package policy
+# Public Release Policy
 
-このページは、WebFrameBridgeのpublic release assetを作るときの配布物方針です。ライセンス通知として実際に同梱する正本は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)、[SOURCE_OFFER.md](../SOURCE_OFFER.md)、`licenses/` です。
+この文書は、WebFrameBridge `v0.1.0-mvp.1` をDraft Prereleaseとして配布するためのライセンスゲートと手順をまとめたものです。これは法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成されたmanifest / verificationを必ず確認してください。
 
-## 標準公開パッケージに含めるもの
+## Release assets
 
-- `WebFrameBridge.exe`
-- 実行に必要なQt 6 DLLとQt plugin
-- Qt MultimediaがデプロイするFFmpeg backend DLL
-- LGPL互換ビルドであることを確認した `libmpv-2.dll`
-- YouTube URL対応用の `yt-dlp.exe`
-- WindowsのSpout2出力を含める場合の `SpoutLibrary.dll`
-- MinGW runtime DLL
-- `LICENSE`
-- `THIRD_PARTY_NOTICES.md`
-- `SOURCE_OFFER.md`
-- `licenses/`
+公開Releaseには次のassetを置きます。
 
-## 標準公開パッケージに含めないもの
+1. `WebFrameBridge-v0.1.0-mvp.1-windows-x64.zip`
+   - NDI runtimeを含めない標準版
+   - Qt runtime、LGPL構成のFFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含める
+2. `WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi.zip`
+   - 標準版にNDI runtime DLLとNDIライセンス文書を追加した版
+   - NDI SDK/runtimeの再配布条件を確認できた場合だけ作成・公開する
+3. `WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source.zip`
+   - FFmpeg / mpvの対応source archive、diff、configure / Meson logs、`runtime-manifest.json` を含める
 
-- Local dependency cache directories
-- `CMakeFiles/`
-- `Testing/`
-- `framebridge_tests.exe`
-- `libframebridge_core.a`
-- `*.obj`, `*.obj.d`
-- `CMakeCache.txt`, `cmake_install.cmake`, `CTestTestfile.cmake`, `Makefile`
-- 開発・検証用サンプル動画
-- ローカル開発用のFFmpeg command-line executable
-- NDI runtime DLL
+NDIの再配布条件を確認できない場合、Releaseには標準ZIPとLGPL runtime source ZIPだけを含めます。
 
-ローカルのビルドディレクトリは開発・実機確認用です。そのままzip化してpublic releaseにしません。
+## 含めないもの
 
-## FFmpeg CLIの扱い
+公開ZIPには次を含めません。
 
-開発環境に置いたFFmpeg command-line executableは、標準公開パッケージには含めません。
+- `.git/`
+- `.github/`
+- 内部用設定ディレクトリ
+- ローカル依存キャッシュディレクトリ
+- `build/`
+- `build-*`
+- `build-real/`
+- `build-pr*/`
+- 開発用ログ、過去ビルド、未監査バイナリ
+- GPL表示の `ffmpeg.exe`
+- 証跡不明の `libmpv-2.dll`
 
-サムネイル生成などでFFmpeg CLIが必要な場合、WebFrameBridgeはユーザーが別途インストールしたFFmpegを `FRAMEBRIDGE_FFMPEG`、`FRAMEBRIDGE_FFMPEG_ROOT`、または `PATH` から探索します。
+公開ZIPは開発ディレクトリを丸ごと圧縮せず、`scripts/package-public-release-windows.ps1` が作るstaging内容だけを圧縮します。
 
-FFmpeg CLI同梱版を別途出す場合は、そのrelease asset内で次を明記します。
+## LGPL runtime gate
 
-- FFmpegの正確なバージョン
-- LGPL/GPLどちらのビルドか
-- configure line
-- 対応するソース入手先
-- `licenses/` に追加するライセンス本文
+公開ZIPに入れるFFmpegとlibmpvは、`scripts/build-lgpl-runtimes-windows.ps1` で作成したLGPL自前ビルドruntimeだけを使います。
 
-## NDI runtimeの扱い
+必須のFFmpeg条件:
 
-標準公開パッケージにはNDI runtime DLLを含めません。NDI出力を使うユーザーは、NDI/Vizrtが提供するruntimeまたはtoolsを別途インストールします。
+- `--disable-gpl`
+- `--disable-nonfree`
+- `--enable-shared`
+- `--disable-static`
+- `--enable-libx264` / `--enable-libx265` / `--enable-libxvid` を使わない
 
-NDI runtime同梱版を別途出す場合は、NDI SDK/runtimeの再配布条件に従い、SDKに含まれるライセンス文書をrelease assetへ含めます。NDI Toolsは含めません。
+必須のmpv条件:
 
-NDI runtime同梱版には次を追加します。
+- `-Dlibmpv=true`
+- `-Dgpl=false`
+- `-Ddefault_library=shared`
+- `-Dlua=lua5.1`
+- FFmpegを含むリンク先がLGPL互換である
 
-- `Processing.NDI.Lib.x64.dll`
-- `Processing.NDI.Lib.Licenses.txt`
-- `licenses/NDI/NDI SDK License Agreement.pdf`
+package scriptは次を検査します。
 
-NDI runtime同梱版のアプリUI、Webサイト、ドキュメントでは <https://ndi.video/> へのリンクをNDI使用箇所の近くに置き、`NDI® is a registered trademark of Vizrt NDI AB` を表示します。公開前に利用可能なNDI SDK最新版を確認し、product releaseで使うSDKが30日以内の要件を満たすか確認します。
+- `ffmpeg.exe -L` がLGPL表示であること
+- `ffmpeg.exe -version` にGPL / nonfree flagがないこと
+- `runtime-manifest.json` に `license_mode: LGPL` と `-Dgpl=false` が記録されていること
+- `runtime-manifest.json` のartifact SHA-256と実ファイルが一致すること
+- コピー後のruntime dependency名に `x264`、`x265`、`libxvid`、`xvidcore` がないこと
+- `app/ffmpeg/ffmpeg.exe` と `app/mpv/libmpv-2.dll` のDLL依存を再帰的にコピーできること
 
-## libmpvの扱い
+MSYS2 MinGW64 DLLを同梱した場合は、対応するlicense directoryを `licenses/MSYS2-MinGW64/` に含め、`package-verification.json` にファイル名、コピー元種別、SHA-256を記録します。
 
-標準公開パッケージに含める `libmpv-2.dll` は、LGPLv2.1-or-later互換ビルドであることを確認したものに限定します。GPLビルドのlibmpvを含めるreleaseは標準公開パッケージとは別扱いにし、release notesとlicense noticeでGPLビルドであることを明示します。
+## Package commands
 
-## release asset作成時の確認
+標準版:
 
 ```powershell
-Get-ChildItem -Recurse path\to\release-package | Select-Object FullName,Length,LastWriteTime
+.\scripts\package-public-release-windows.ps1 `
+  -BuildDir build-release `
+  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64 `
+  -SourcePackageName WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source `
+  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe
 ```
 
-公開前に、release package内のファイル一覧がこのページの方針と一致していることを確認します。
+NDI同梱版:
+
+```powershell
+.\scripts\package-public-release-windows.ps1 `
+  -BuildDir build-release `
+  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi `
+  -IncludeNdiRuntime `
+  -NdiRuntimeDir "C:\Program Files\NDI\NDI 6 Runtime\v6" `
+  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe `
+  -SkipSourceArchive
+```
+
+`-SkipYtDlp` と `-SkipSpout2Runtime` は検証用です。公開標準ZIPでは原則使いません。
+
+## NDI runtime
+
+標準公開ZIPにはNDI runtime DLLを含めません。NDI出力を使うユーザーは、NDI/Vizrtが提供するruntimeまたはtoolsを別途インストールします。
+
+NDI同梱ZIPを配布する場合は、NDI SDK/runtimeの再配布条件を確認したうえで、次をZIPに含めます。
+
+- `app/Processing.NDI.Lib.x64.dll`
+- `licenses/NDI/Processing.NDI.Lib.Licenses.txt`
+- `licenses/NDI/NDI License Agreement.pdf`
+
+再配布条件を確認できない場合、NDI同梱ZIPは作成・公開しません。
+
+## Release前チェック
+
+```powershell
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+.\third_party_build\lgpl-runtimes\windows-x64\install\bin\ffmpeg.exe -L
+.\third_party_build\lgpl-runtimes\windows-x64\install\bin\ffmpeg.exe -version
+```
+
+ZIP作成後に次を確認します。
+
+- `package-verification.json` が含まれる
+- `runtime-manifest.json` が含まれる
+- `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/` が含まれる
+- 標準ZIPにNDI runtime DLLが入っていない
+- NDI同梱ZIPはNDIライセンス文書を含んでいる
+- LGPL runtime source ZIPをRelease assetとして同時に置く
+- 公開テキストにローカル絶対パスやユーザー名が残っていない
+
+## Release noteに書くこと
+
+- このReleaseはDraft Prereleaseであること
+- 標準ZIPはNDI runtimeを含まないこと
+- NDI同梱ZIPはNDI再配布条件を確認できた場合だけ提供すること
+- FFmpeg / libmpvはLGPL構成の自前ビルドであること
+- 対応source archive、build logs、manifestをsource ZIPとして同時配布していること
+- `package-verification.json` で同梱バイナリとSHA-256を確認できること

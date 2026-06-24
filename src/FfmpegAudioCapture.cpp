@@ -93,6 +93,7 @@ QStringList ffmpegExecutableCandidates()
     const QDir appDir(QCoreApplication::applicationDirPath());
     appendExecutableDirectory(candidates, appDir.absolutePath());
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("ffmpeg")));
+    appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/ffmpeg")));
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../ffmpeg")));
 
     for (const QString& executableName : ffmpegExecutableNames()) {
@@ -112,6 +113,7 @@ QStringList youtubeResolverCandidates()
     const QDir appDir(QCoreApplication::applicationDirPath());
     appendYoutubeResolverDirectory(candidates, appDir.absolutePath());
     appendYoutubeResolverDirectory(candidates, appDir.filePath(QStringLiteral("yt-dlp")));
+    appendYoutubeResolverDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/yt-dlp")));
     appendYoutubeResolverDirectory(candidates, appDir.filePath(QStringLiteral("../yt-dlp")));
 
     for (const QString& executableName : youtubeResolverNames()) {

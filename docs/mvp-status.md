@@ -54,15 +54,14 @@
 この環境では、Qt 6.8.3 / MinGW / NDI SDK / Spout2 SDKを使った構成で次を確認しています。
 
 ```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
-cmake --build build
-ctest --test-dir build --output-on-failure
-cmake -S . -B build-sdk -DFRAMEBRIDGE_WITH_NDI=ON -DFRAMEBRIDGE_WITH_SPOUT2=ON -DNDI_ROOT="C:\Program Files\NDI\NDI 6 SDK" -DSPOUT2_ROOT=C:\SDK\Spout2
-cmake --build build-sdk
-ctest --test-dir build-sdk --output-on-failure
+cmake --build build-mingw
+ctest --test-dir build-mingw --output-on-failure
+cmake --build build-real
+ctest --test-dir build-real --output-on-failure
+windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 ```
 
-`build` はSDKなしスタブ構成、`build-sdk` はNDI/Spout2 SDK有効構成の例です。
+`build-mingw` はSDKなしスタブ構成、`build-real` はNDI/Spout2 SDK有効構成です。`windeployqt` は成功しますが、この環境では `dxcompiler.dll` / `dxil.dll` が見つからない警告が残る場合があります。
 
 ## 次にやること
 

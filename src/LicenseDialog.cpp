@@ -65,7 +65,7 @@ LicenseDialog::LicenseDialog(QWidget* parent)
     layout->setSpacing(10);
 
     auto* summaryLabel = new QLabel(
-        QStringLiteral("WebFrameBridge public packageに含まれるライセンス通知、source offer、ライセンス本文です。"),
+        QStringLiteral("WebFrameBridge public packageに含めるライセンス通知、source offer、ライセンス本文です。"),
         this);
     summaryLabel->setWordWrap(true);
     layout->addWidget(summaryLabel);

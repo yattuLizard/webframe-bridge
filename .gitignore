@@ -188,6 +188,7 @@ framebridge.instance.json
 
 # Keep SDKs outside the repository when possible.
 
+third_party_build/
 third_party_local/
 external_local/
 sdk/

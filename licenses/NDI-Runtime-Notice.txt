@@ -2,11 +2,9 @@ NDI runtime notice
 
 WebFrameBridge can load the NDI runtime dynamically when NDI output is enabled.
 
-The standard public WebFrameBridge package does not include NDI runtime libraries. Users who need NDI output can install the NDI runtime or NDI tools from NDI/Vizrt separately.
+The standard public WebFrameBridge package does not include NDI runtime libraries. Users who need NDI output should install the NDI runtime or NDI tools from NDI/Vizrt.
 
-A separate WebFrameBridge NDI-enabled package may include NDI runtime files such as Processing.NDI.Lib.x64.dll only under the applicable NDI SDK/runtime redistribution terms. That package must include the NDI license material supplied with the SDK/runtime, including Processing.NDI.Lib.Licenses.txt and the NDI SDK License Agreement, and must not represent NDI as an open-source component.
-
-NDI® is a registered trademark of Vizrt NDI AB.
+If a separate WebFrameBridge package includes NDI runtime files such as Processing.NDI.Lib.x64.dll, that package is distributed under the applicable NDI SDK/runtime redistribution terms. The package must include the NDI license material supplied with the SDK/runtime and must not represent NDI as an open-source component.
 
 NDI SDK information:
 https://ndi.video/for-developers/ndi-sdk/

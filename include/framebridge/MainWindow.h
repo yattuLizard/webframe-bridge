@@ -65,7 +65,6 @@ private:
     void buildUi();
     void applyOptionsToUi();
     void updateOptionsFromUi();
-    void updateNdiNoticeVisibility();
     OutputConfig currentOutputConfig() const;
     FfmpegPlaybackOptions currentPlaybackOptions() const;
     OutputType currentOutputType() const;
@@ -162,7 +161,6 @@ private:
     QCheckBox* m_loopCheck = nullptr;
     QCheckBox* m_audioCheck = nullptr;
     QLabel* m_outputStatusLabel = nullptr;
-    QLabel* m_ndiNoticeLabel = nullptr;
     QTimer* m_hoverPreviewTimer = nullptr;
     QFrame* m_hoverPreviewPopup = nullptr;
     QLabel* m_hoverPreviewImage = nullptr;

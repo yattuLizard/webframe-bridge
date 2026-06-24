@@ -508,12 +508,6 @@ void MainWindow::buildUi()
     m_fpsSpin->setSingleStep(1.0);
     m_outputStatusLabel = new QLabel(controlBox);
     m_outputStatusLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_ndiNoticeLabel = new QLabel(controlBox);
-    m_ndiNoticeLabel->setTextFormat(Qt::RichText);
-    m_ndiNoticeLabel->setOpenExternalLinks(true);
-    m_ndiNoticeLabel->setTextInteractionFlags(Qt::TextBrowserInteraction);
-    m_ndiNoticeLabel->setWordWrap(true);
-    m_ndiNoticeLabel->setText(QStringLiteral("NDI&reg; output uses Vizrt NDI technology. Learn more at <a href=\"https://ndi.video/\">ndi.video</a>."));
     m_hoverPreviewTimer = new QTimer(this);
     m_hoverPreviewTimer->setSingleShot(true);
     m_hoverPreviewTimer->setInterval(60);
@@ -529,7 +523,6 @@ void MainWindow::buildUi()
     grid->addWidget(new QLabel(QStringLiteral("FPS"), controlBox), 4, 0);
     grid->addWidget(m_fpsSpin, 4, 1);
     grid->addWidget(m_outputStatusLabel, 4, 2, 1, 6);
-    grid->addWidget(m_ndiNoticeLabel, 5, 2, 1, 6);
 
     rootLayout->addWidget(controlBox);
 
@@ -565,7 +558,6 @@ void MainWindow::buildUi()
 
     setCentralWidget(central);
     statusBar()->showMessage(QStringLiteral("Ready"));
-    updateNdiNoticeVisibility();
     updateQueueControls();
 }
 
@@ -580,7 +572,6 @@ void MainWindow::applyOptionsToUi()
     m_fpsSpin->setValue(m_options.fps);
     m_loopCheck->setChecked(m_options.loop);
     m_audioCheck->setChecked(m_options.audioEnabled);
-    updateNdiNoticeVisibility();
 }
 
 void MainWindow::updateOptionsFromUi()
@@ -594,16 +585,6 @@ void MainWindow::updateOptionsFromUi()
     m_options.loop = m_loopCheck->isChecked();
     m_options.audioEnabled = m_audioCheck->isChecked();
     normalizeAppOptions(m_options);
-}
-
-void MainWindow::updateNdiNoticeVisibility()
-{
-    if (!m_ndiNoticeLabel || !m_outputCombo) {
-        return;
-    }
-
-    const OutputType outputType = currentOutputType();
-    m_ndiNoticeLabel->setVisible(outputType == OutputType::Ndi || outputType == OutputType::NdiAndSpout);
 }
 
 OutputConfig MainWindow::currentOutputConfig() const
@@ -848,10 +829,7 @@ void MainWindow::connectSignals()
     });
 
     connect(m_nameEdit, &QLineEdit::editingFinished, this, &MainWindow::configureOutput);
-    connect(m_outputCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
-        updateNdiNoticeVisibility();
-        configureOutput();
-    });
+    connect(m_outputCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::configureOutput);
     connect(m_widthSpin, &QSpinBox::editingFinished, this, &MainWindow::configureOutput);
     connect(m_heightSpin, &QSpinBox::editingFinished, this, &MainWindow::configureOutput);
     connect(m_fpsSpin, &QDoubleSpinBox::editingFinished, this, &MainWindow::configureOutput);

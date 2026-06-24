@@ -11,27 +11,31 @@ WebFrameBridge source code is licensed under the Apache License 2.0.
 
 ## Standard public binary package
 
-The standard public binary package is assembled from runtime artifacts only. It is not the same as a local CMake build directory.
+The standard public binary package is assembled from runtime artifacts only. It is not the same as a local CMake build directory such as `build-real`.
 
 The standard public binary package may include:
 
 - `WebFrameBridge.exe`
 - Required Qt 6 runtime DLLs and Qt plugins
 - Qt Multimedia FFmpeg backend DLLs deployed by Qt
-- `libmpv-2.dll` from an LGPL-compatible libmpv build
+- `app/mpv/libmpv-2.dll` from the WebFrameBridge LGPL runtime build
+- `app/ffmpeg/ffmpeg.exe` from the WebFrameBridge LGPL runtime build
 - `yt-dlp.exe`
 - Spout2 runtime on Windows
 - MinGW runtime DLLs required by the build
-- `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`, and `licenses/`
+- `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`, `licenses/`, `runtime-manifest.json`, and `package-verification.json`
 
 The standard public binary package does not include:
 
 - CMake build files, object files, static libraries, test executables, or sample media
-- Development dependency folders
-- Local development FFmpeg command-line binaries unless the release explicitly includes matching FFmpeg license and source materials
+- Development dependency folders such as `.deps/`
+- The local development `build-real/ffmpeg.exe` because that file reports GPLv3-or-later licensing
 - NDI runtime libraries, unless a separate NDI-enabled package is prepared under the NDI SDK/runtime redistribution terms
 
-A separate NDI-enabled package may include `Processing.NDI.Lib.x64.dll`, the adjacent `Processing.NDI.Lib.Licenses.txt`, and the NDI SDK License Agreement supplied with the SDK/runtime.
+The Windows public package is created by `scripts/package-public-release-windows.ps1`.
+That script refuses FFmpeg binaries that report GPL licensing or contain GPL/nonfree
+configure flags such as `--enable-gpl`, `--enable-nonfree`, `--enable-libx264`,
+`--enable-libx265`, or `--enable-libxvid`.
 
 ## Included third-party components
 
@@ -39,12 +43,13 @@ A separate NDI-enabled package may include `Processing.NDI.Lib.x64.dll`, the adj
 | --- | --- | --- |
 | Qt 6.8.3 | `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll`, `Qt6Multimedia.dll`, `Qt6Network.dll`, `Qt6OpenGL.dll`, `Qt6OpenGLWidgets.dll`, `Qt6Svg.dll`, and deployed Qt plugins | The standard package uses Qt under the LGPLv3 option for the listed dynamically linked Qt modules. License text: `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt`. Corresponding source information is in `SOURCE_OFFER.md`. |
 | Qt Multimedia FFmpeg backend | `avcodec-61.dll`, `avformat-61.dll`, `avutil-59.dll`, `swresample-5.dll`, `swscale-8.dll`, `multimedia/ffmpegmediaplugin.dll` | Qt deploys FFmpeg libraries for its multimedia backend. FFmpeg is available under LGPLv2.1-or-later by default, with GPL applying when GPL components are enabled. The standard package uses Qt-provided dynamic FFmpeg backend files and includes LGPL/GPL texts in `licenses/`. Source information is in `SOURCE_OFFER.md`. |
-| libmpv | `libmpv-2.dll` | The standard package must use an LGPL-compatible libmpv build. mpv is GPLv2-or-later by default and can be LGPLv2.1-or-later only when built without GPL-only files. License texts: `licenses/LGPL-2.1.txt` and `licenses/GPL-2.0.txt`. Source information is in `SOURCE_OFFER.md`. |
+| libmpv | `app/mpv/libmpv-2.dll` and runtime DLLs copied from the LGPL runtime build | The standard package uses the WebFrameBridge LGPL runtime build, configured with `-Dgpl=false` for libmpv. mpv is GPLv2-or-later by default and can be LGPLv2.1-or-later only when built without GPL-only files and without GPL-linked dependencies. License texts: `licenses/LGPL-2.1.txt` and `licenses/GPL-2.0.txt`. Source information is in `SOURCE_OFFER.md` and `runtime-manifest.json`. |
+| FFmpeg command-line tool | `app/ffmpeg/ffmpeg.exe` and runtime DLLs copied from the LGPL runtime build | The standard package uses the WebFrameBridge LGPL runtime build, configured with `--disable-gpl --disable-nonfree` and checked before packaging. License texts: `licenses/LGPL-2.1.txt`, `licenses/GPL-2.0.txt`, and `licenses/GPL-3.0.txt`. Source information is in `SOURCE_OFFER.md` and `runtime-manifest.json`. |
 | yt-dlp | `yt-dlp.exe` when bundled for YouTube URL support | Unlicense. License text: `licenses/Unlicense.txt`. |
 | Spout2 | `SpoutLibrary.dll` on Windows packages with Spout2 output | BSD 2-Clause. License text: `licenses/Spout2-BSD-2-Clause.txt`. |
 | MinGW runtime | `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll` | GCC runtime libraries are distributed under GNU licenses with the GCC Runtime Library Exception where applicable. License texts: `licenses/GPL-3.0.txt`, `licenses/GCC-Runtime-Library-Exception-3.1.txt`, and `licenses/MinGW-w64-runtime.txt`. |
+| MSYS2 MinGW64 runtime dependencies | DLLs copied beside `app/mpv/libmpv-2.dll` and `app/ffmpeg/ffmpeg.exe`, such as libass, libplacebo, shaderc, SPIRV-Cross, Vulkan loader, libiconv, zlib, libjpeg-turbo, lcms2, and their transitive dependencies when required by the audited build | The package script records exact copied files and SHA-256 hashes in `package-verification.json` and copies the corresponding MSYS2 MinGW64 license directories to `licenses/MSYS2-MinGW64/`. These dependencies must remain LGPL-compatible for the standard package. |
 | NDI runtime | Loaded dynamically when installed by the user or included in a separate NDI-enabled package | NDI is proprietary technology from Vizrt/NDI. The standard public package does not bundle NDI runtime libraries. See `licenses/NDI-Runtime-Notice.txt`. |
-| FFmpeg command-line tool | User-provided executable found via `FRAMEBRIDGE_FFMPEG`, `FRAMEBRIDGE_FFMPEG_ROOT`, application directory, application-adjacent `ffmpeg/`, or `PATH` | The standard package does not bundle an FFmpeg command-line executable. Users may install FFmpeg separately. A package that bundles FFmpeg must include matching FFmpeg license text, source offer, and build configuration for the exact binary included. |
 
 ## Qt third-party components
 
@@ -57,4 +62,4 @@ Qt license information:
 
 ## Trademarks
 
-Qt, FFmpeg, mpv, yt-dlp, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. NDI® is a registered trademark of Vizrt NDI AB. Their inclusion here is only to identify interoperability or bundled runtime components.
+Qt, FFmpeg, mpv, yt-dlp, NDI, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.

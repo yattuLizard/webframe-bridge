@@ -284,23 +284,65 @@ private slots:
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("Qt")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("ffmpeg")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI")));
-        QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI® is a registered trademark of Vizrt NDI AB")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("Spout2")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("app/ffmpeg/ffmpeg.exe")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("--disable-gpl")));
         QVERIFY(!thirdPartyNotices.contains(QStringLiteral("ライセンスメモ")));
 
         const QString sourceOffer = LicenseDialog::sourceOfferText();
         QVERIFY(sourceOffer.contains(QStringLiteral("Source code")));
         QVERIFY(sourceOffer.contains(QStringLiteral("Qt 6.8.3")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("runtime-manifest.json")));
+        QVERIFY(!sourceOffer.contains(QStringLiteral("繝")));
 
         const QString lgpl3 = LicenseDialog::bundledLicenseText(QStringLiteral("LGPL-3.0.txt"));
         QVERIFY(lgpl3.contains(QStringLiteral("GNU LESSER GENERAL PUBLIC LICENSE")));
 
         const QString spoutLicense = LicenseDialog::bundledLicenseText(QStringLiteral("Spout2-BSD-2-Clause.txt"));
         QVERIFY(spoutLicense.contains(QStringLiteral("BSD 2-Clause License")));
+    }
 
-        const QString ndiNotice = LicenseDialog::bundledLicenseText(QStringLiteral("NDI-Runtime-Notice.txt"));
-        QVERIFY(ndiNotice.contains(QStringLiteral("Processing.NDI.Lib.Licenses.txt")));
-        QVERIFY(ndiNotice.contains(QStringLiteral("NDI® is a registered trademark of Vizrt NDI AB")));
+    void publicReleasePolicyDocumentsLgplRuntimeGate()
+    {
+        const QString policyPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR) + QStringLiteral("/docs/public-release.md");
+        QFile policyFile(policyPath);
+        QVERIFY2(policyFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(policyPath));
+
+        const QString policy = QString::fromUtf8(policyFile.readAll());
+        QVERIFY(policy.contains(QStringLiteral("LGPL自前ビルドruntime")));
+        QVERIFY(policy.contains(QStringLiteral("scripts/build-lgpl-runtimes-windows.ps1")));
+        QVERIFY(policy.contains(QStringLiteral("MSYS2 MinGW64 DLL")));
+        QVERIFY(policy.contains(QStringLiteral("licenses/MSYS2-MinGW64/")));
+        QVERIFY(policy.contains(QStringLiteral("--disable-gpl")));
+        QVERIFY(policy.contains(QStringLiteral("-Dgpl=false")));
+        QVERIFY(policy.contains(QStringLiteral("NDI runtime DLL")));
+        QVERIFY(!policy.contains(QStringLiteral("繝")));
+        QVERIFY(!policy.contains(QStringLiteral("郢")));
+
+        const QString packageScriptPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/scripts/package-public-release-windows.ps1");
+        QFile packageScript(packageScriptPath);
+        QVERIFY2(packageScript.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(packageScriptPath));
+
+        const QString packageScriptText = QString::fromUtf8(packageScript.readAll());
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-ImportedDllDependencies")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpRuntime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-Spout2Runtime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("ConvertTo-PublicJsonValue")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("SourcePackageName")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("IncludeNdiRuntime")));
+
+        const QString runtimeBuildScriptPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/scripts/build-lgpl-runtimes-windows.ps1");
+        QFile runtimeBuildScript(runtimeBuildScriptPath);
+        QVERIFY2(runtimeBuildScript.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(runtimeBuildScriptPath));
+
+        const QString runtimeBuildScriptText = QString::fromUtf8(runtimeBuildScript.readAll());
+        QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("mingw-w64-x86_64-lua51")));
+        QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("-Dlua=lua5.1")));
+        QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("-Dlua=disabled")));
     }
 
     void localAudioOutputScalesFloatFrames()

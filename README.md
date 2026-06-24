@@ -1,60 +1,51 @@
 # WebFrameBridge
 
-WebFrameBridgeは、URL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI/Spout2へ分配するC++/CMakeアプリです。1プロセス=1動画=1出力ソースとして動作するため、複数プロセスを同時起動して別々のURLと別々の出力名で使えます。
-
-## すぐ試す
-
-SDKなしスタブ構成でビルドして起動する場合:
-
-```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
-cmake --build build
-.\build\WebFrameBridge.exe
-```
-
-WindowsでQtのMinGWパッケージを使う場合は、configure時に `-G "MinGW Makefiles"` を追加してください。
-
-NDI/Spout2 SDKを使う場合は [ビルドと依存関係](docs/build.md) を参照してSDK有効構成を作成してください。
-
-`Qt6Core.dll` などが見つからない場合は、Qtの `bin` を `PATH` に追加するか、ビルドした実行ファイルへ次のデプロイを実行します。
-
-```powershell
-windeployqt --compiler-runtime --force build\WebFrameBridge.exe
-```
+WebFrameBridgeは、URL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI/Spout2へ分配するC++/CMakeアプリです。1プロセス=1動画=1出力ソースとして動作するため、複数プロセスを同時起動して別々のURLと出力名で使えます。
 
 ## 主な機能
 
-- MP4 URL、HLS URL、YouTube URLをlibmpv render APIで再生
-- YouTube URLはmpvのytdl hookから `yt-dlp` または `youtube-dl` をCookieなしで利用
-- Preview、NDI、Spout2、NDI + Spout2 の出力方式
-- Spout2はWindowsのみ有効。Linux/macOSで指定しても警告して継続
-- URL、Load、Play、Pause、Stop、Volume、Mute、Loop、Audio output、Name、Output、Width、Height、FPSのGUI操作
-- 再生位置バーのクリック/ドラッグseek
-- 再生位置バーのホバーサムネイル表示
-- JSON設定保存とファイルログ出力
+- MP4 URL、HLS URL、YouTube URLの再生
+- Preview、NDI、Spout2、NDI + Spout2の出力方式
+- WindowsのみSpout2出力を有効化し、Linux/macOSでは安全に警告して継続
+- URL、再生、一時停止、停止、音量、ミュート、ループ、音声出力、出力名、出力方式、幅/高さ/FPSのGUI操作
+- 再生位置バー、クリック/ドラッグseek、ホバーサムネイル
+- JSON設定保存とファイルログ
 - NDI/Spout2 SDKなしでもビルドできるスタブ構成
 
-## ドキュメント
+## すぐ試す
 
-- [使い方](docs/usage.md): GUI操作、OBS受信、CLI例、トラブルシュート
-- [ビルドと依存関係](docs/build.md): Qt/ffmpeg/NDI/Spout2の導入、CMakeオプション、デプロイ
-- [公開パッケージ方針](docs/public-release.md): release assetに含めるruntimeとライセンス文書
-- [開発状況](docs/mvp-status.md): 実装済み、既知の制限、次にやること
-- [Third-party notices](THIRD_PARTY_NOTICES.md): 配布物に同梱する正式なthird-party notice
-- [Source offer](SOURCE_OFFER.md): LGPL/GPL系コンポーネントのsource/relinking情報
+実SDK入りのNDI/Spout2出力を確認する場合:
 
-## CLIクイック例
+```powershell
+.\build-real\WebFrameBridge.exe
+```
+
+SDKなしスタブビルドを確認する場合:
+
+```powershell
+.\build-mingw\WebFrameBridge.exe
+```
+
+`Qt6Core.dll` などが見つからない場合は、Qtの `bin` を `PATH` に追加するか、次を実行してください。
+
+```powershell
+windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
+```
+
+OBSでNDI/Spout2を受信する確認には `build-real\WebFrameBridge.exe` を使います。`build-mingw` はSDKなしのスタブ出力なので、アプリ上は動いて見えても実際のNDI/Spout2 senderは作られません。
+
+## CLI例
 
 NDI + Spout2へ同時出力:
 
 ```powershell
-.\build\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "Program" --output ndi-spout --width 1920 --height 1080 --fps 30 --autoplay --audio on
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "Program" --output ndi-spout --width 1920 --height 1080 --fps 30 --autoplay --audio on
 ```
 
 Previewのみ:
 
 ```powershell
-.\build\WebFrameBridge.exe --url "https://example.com/video.mp4" --output preview --autoplay
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --output preview --autoplay
 ```
 
 受け付けるCLI引数:
@@ -74,39 +65,42 @@ Previewのみ:
 | Output | 内容 | 備考 |
 | --- | --- | --- |
 | `preview` | アプリ内Previewのみ | libmpv render APIで描画 |
-| `ndi` | NDIへ映像を送信 | OpenGL FBOからPBO readbackして送信。実送信にはNDI SDK/runtimeが必要 |
-| `spout` | Spout2へ映像を送信 | Windowsのみ。OpenGL textureをSendTextureで送信 |
+| `ndi` | NDIへ映像を送信 | 実送信にはNDI SDK/runtimeが必要 |
+| `spout` | Spout2へ映像を送信 | Windowsのみ。OpenGL textureを送信 |
 | `ndi-spout` | NDIとSpout2へ同じ映像を同時送信 | 非WindowsではSpout2を警告してNDI継続 |
 
-出力名が既存senderと重複する場合は `Name`、`Name-2`、`Name-3` のように自動採番します。
+出力名が既存senderと重複する場合は `Name`, `Name-2`, `Name-3` のように自動採番します。
 
-## 重要な制限
+## 公開配布とライセンス
 
-- Spout2は映像専用です。NDI音声送信はmpv render経路では未接続です。
-- YouTube再生は `yt-dlp` / `youtube-dl` と対象URLの公開状態に依存します。Cookieが必要なURLは既定方針では扱いません。
-- ffmpegはホバーサムネイル生成と旧キャプチャ実装に残っていますが、通常のPreview/NDI/Spout2映像送出の主経路では使いません。
-- インストーラや配布パッケージは未実装です。
+WebFrameBridge本体はApache-2.0です。public binary packageには `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` を同梱します。アプリ内では `Help` > `Licenses...` からライセンス文書を確認できます。
 
-## 公開配布時のライセンスについて
+Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的に同梱し、MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPには `app/yt-dlp/yt-dlp.exe` と `app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
 
-WebFrameBridge本体はApache-2.0です。標準のpublic binary packageには [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、[SOURCE_OFFER.md](SOURCE_OFFER.md)、`licenses/` を同梱します。ローカルのビルドディレクトリはそのまま公開配布物にしません。FFmpeg command-line executableとNDI runtime DLLは、標準公開パッケージには含めない方針です。
+配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は、NDI SDK/runtimeの再配布条件を確認できた場合だけ `Processing.NDI.Lib.x64.dll` とNDIライセンス文書を追加して作成します。
 
-アプリ内では `Help` > `Licenses...` からWebFrameBridge本体のライセンス本文、third-party notices、source offer、各ライセンス本文を確認できます。
+## ドキュメント
 
-## ビルドの確認
+- [使い方](docs/usage.md): GUI操作、OBS受信、CLI例、トラブルシュート
+- [ビルドと依存関係](docs/build.md): Qt、NDI、Spout2、libmpv、ffmpeg、公開ZIP作成
+- [公開配布ポリシー](docs/public-release.md): release assetに含めるruntimeとライセンス文書
+- [MVPステータス](docs/mvp-status.md): 実装済み、既知の制限、次にやること
+- [Third-party notices](THIRD_PARTY_NOTICES.md): 配布物に同梱するthird-party notice
+- [Source offer](SOURCE_OFFER.md): LGPL系コンポーネントのsource/relinking情報
+
+## 開発確認
 
 SDKなし構成:
 
 ```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake -S . -B build-mingw -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
+cmake --build build-mingw
+ctest --test-dir build-mingw --output-on-failure
 ```
 
 SDKあり構成:
 
 ```powershell
-cmake -S . -B build-sdk -DFRAMEBRIDGE_WITH_NDI=ON -DFRAMEBRIDGE_WITH_SPOUT2=ON -DNDI_ROOT="C:\Program Files\NDI\NDI 6 SDK" -DSPOUT2_ROOT=C:\SDK\Spout2
-cmake --build build-sdk
-ctest --test-dir build-sdk --output-on-failure
+cmake --build build-real
+ctest --test-dir build-real --output-on-failure
 ```

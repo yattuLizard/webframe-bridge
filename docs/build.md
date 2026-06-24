@@ -1,169 +1,118 @@
-# ビルドと依存関係
+# Build and Release Notes
 
-このページは、WebFrameBridgeをローカルで構成・ビルドするためのメモです。アプリ操作は [usage.md](usage.md) を参照してください。
+この文書は、WebFrameBridge をローカルでビルドし、Windows x64 向けの公開ZIPを作成する手順をまとめたものです。
 
-## 必須依存
+## 必要なもの
 
-- CMake 3.24以上
-- C++17対応コンパイラ
-- Qt 6.5以上
-  - Core
-  - Gui
-  - Widgets
-  - Multimedia
-  - OpenGL
-  - OpenGLWidgets
-  - Test
-- libmpv runtime
+- CMake 3.24 以降
+- Qt 6 の MinGW 64-bit build
+- MinGW toolchain
+- Windowsで実出力を使う場合: NDI SDK / runtime、Spout2 SDK / runtime
+- 公開ZIPを作る場合: MSYS2 MinGW64、LGPL構成で自前ビルドした FFmpeg / libmpv、`windeployqt.exe`
 
-## 任意依存
-
-- NDI SDK / NDI runtime
-- Spout2 SDK / Spout2 runtime
-- `yt-dlp` または `youtube-dl`
-- ffmpeg
-
-現在の主再生経路は `MpvRenderWidget` によるlibmpv render API + OpenGLです。古い `MpvPlayer` とffmpegキャプチャ実装は比較・将来撤去用に残っています。
-
-## CMakeオプション
-
-| オプション | 既定値 | 内容 |
-| --- | --- | --- |
-| `FRAMEBRIDGE_WITH_NDI` | `OFF` | NDI SDKを使った実NDI出力を有効化 |
-| `FRAMEBRIDGE_WITH_SPOUT2` | `OFF` | WindowsでSpout2 SDKを使った実Spout2出力を有効化 |
-| `FRAMEBRIDGE_BUILD_TESTS` | `ON` | Qt Testベースのテストをビルド |
-
-SDKオプションがOFFでも、`StubNdiOutput` / `StubSpoutOutput` によりビルドできます。
-
-## SDKなしビルド
+SDKなしでもスタブ出力としてビルドできます。
 
 ```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake -S . -B build-mingw `
+  -G "MinGW Makefiles" `
+  -DCMAKE_PREFIX_PATH="C:\Qt\6.8.3\mingw_64" `
+  -DCMAKE_CXX_COMPILER="C:\Qt\Tools\mingw1310_64\bin\g++.exe" `
+  -DCMAKE_MAKE_PROGRAM="C:\Qt\Tools\mingw1310_64\bin\mingw32-make.exe" `
+  -DFRAMEBRIDGE_WITH_NDI=OFF `
+  -DFRAMEBRIDGE_WITH_SPOUT2=OFF
+
+cmake --build build-mingw
+ctest --test-dir build-mingw --output-on-failure
 ```
 
-Qtが自動検出されない場合は `CMAKE_PREFIX_PATH` を指定します。
+## NDI / Spout2 SDKありビルド
 
 ```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64
+cmake -S . -B build-release `
+  -G "MinGW Makefiles" `
+  -DCMAKE_PREFIX_PATH="C:\Qt\6.8.3\mingw_64" `
+  -DCMAKE_CXX_COMPILER="C:\Qt\Tools\mingw1310_64\bin\g++.exe" `
+  -DCMAKE_MAKE_PROGRAM="C:\Qt\Tools\mingw1310_64\bin\mingw32-make.exe" `
+  -DFRAMEBRIDGE_WITH_NDI=ON `
+  -DFRAMEBRIDGE_WITH_SPOUT2=ON `
+  -DNDI_ROOT="C:\SDKs\NDI" `
+  -DSPOUT2_ROOT="C:\SDKs\Spout2"
+
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
 ```
 
-WindowsでQtのMinGWパッケージを使う場合は、Visual Studio generatorではなくMinGW generatorを指定します。
+NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。標準公開ZIPにはNDI runtimeを含めません。NDI出力を使う利用者は、NDI/Vizrt が提供するruntimeまたはtoolsを別途導入してください。Spout2 runtime はWindows標準ZIPに `app/SpoutLibrary.dll` として同梱します。
+
+## LGPL FFmpeg / libmpv runtime
+
+公開ZIPに同梱する FFmpeg と libmpv は、GPL / nonfree 機能を外したLGPL構成で自前ビルドします。
 
 ```powershell
-cmake -S . -B build -G "MinGW Makefiles" -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\mingw_64
+.\scripts\build-lgpl-runtimes-windows.ps1 -MSYS2_ROOT C:\msys64
 ```
 
-## NDI SDK有効ビルド
+このscriptは次を行います。
+
+- FFmpeg `n7.1.5` を `--enable-shared --disable-static --disable-gpl --disable-nonfree --disable-ffplay --disable-ffprobe` でビルドする
+- mpv `v0.41.0` を `-Dlibmpv=true -Dgpl=false -Ddefault_library=shared -Dlua=lua5.1` でビルドする
+- `third_party_build/lgpl-runtimes/windows-x64/runtime-manifest.json` にtag、commit、configure/Meson options、SHA-256を保存する
+- `--enable-gpl`、`--enable-nonfree`、GPL表示を検出した場合は失敗する
+
+## Windows標準ZIP
+
+標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。
 
 ```powershell
-cmake -S . -B build-ndi -DFRAMEBRIDGE_WITH_NDI=ON -DNDI_ROOT="C:\Program Files\NDI\NDI 6 SDK"
-cmake --build build-ndi
+.\scripts\package-public-release-windows.ps1 `
+  -BuildDir build-release `
+  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64 `
+  -SourcePackageName WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source `
+  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe
 ```
 
-`FindNDI.cmake` は次のヒントから `Processing.NDI.Lib.h` とNDIライブラリを探します。
+主な成果物:
 
-- `NDI_ROOT`
-- `NDI_SDK_DIR`
-- `NDI_SDK`
+- `dist/WebFrameBridge-v0.1.0-mvp.1-windows-x64.zip`
+- `dist/WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source.zip`
 
-実行時のNDI runtime探索ヒント:
+`package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、コピーしたDLL依存、Spout2、yt-dlp、NDI同梱有無、SHA-256が記録されます。
 
-- `FRAMEBRIDGE_NDI_RUNTIME`
-- `FRAMEBRIDGE_NDI_ROOT`
-- `NDI_ROOT`
-- `NDI_SDK_DIR`
-- `NDI_SDK`
-- アプリ実行ファイルと同じディレクトリ
-- システムの動的ライブラリ探索パス
+## NDI同梱ZIP
 
-## Spout2 SDK有効ビルド
-
-Spout2はWindows専用です。
+NDI同梱ZIPは、NDI SDK/runtimeの再配布条件を確認できた場合だけ作成・公開してください。
 
 ```powershell
-cmake -S . -B build-spout -DFRAMEBRIDGE_WITH_SPOUT2=ON -DSPOUT2_ROOT=C:\SDK\Spout2
-cmake --build build-spout
+.\scripts\package-public-release-windows.ps1 `
+  -BuildDir build-release `
+  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi `
+  -IncludeNdiRuntime `
+  -NdiRuntimeDir "C:\Program Files\NDI\NDI 6 Runtime\v6" `
+  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe `
+  -SkipSourceArchive
 ```
 
-`FindSpout2.cmake` は次のヒントからSpout2 include/libを探します。
+NDI同梱ZIPには次を追加します。
 
-- `SPOUT2_ROOT`
-- `SPOUT2_SDK_DIR`
-- `SPOUT2_SDK`
+- `app/Processing.NDI.Lib.x64.dll`
+- `licenses/NDI/Processing.NDI.Lib.Licenses.txt`
+- `licenses/NDI/NDI License Agreement.pdf`
 
-実行時のSpout2 runtime探索ヒント:
+再配布条件を確認できない場合、このZIPは作成・公開しません。
 
-- `FRAMEBRIDGE_SPOUT2_LIBRARY`
-- `FRAMEBRIDGE_SPOUT2_ROOT`
-- `SPOUT2_ROOT`
-- `SPOUT2_SDK_DIR`
-- `SPOUT2_SDK`
-- アプリ実行ファイルと同じディレクトリ
-- システムの動的ライブラリ探索パス
-
-## NDI + Spout2 SDK有効ビルド
+## 検証ポイント
 
 ```powershell
-cmake -S . -B build-sdk -DFRAMEBRIDGE_WITH_NDI=ON -DFRAMEBRIDGE_WITH_SPOUT2=ON -DNDI_ROOT="C:\Program Files\NDI\NDI 6 SDK" -DSPOUT2_ROOT=C:\SDK\Spout2
-cmake --build build-sdk
-ctest --test-dir build-sdk --output-on-failure
+.\third_party_build\lgpl-runtimes\windows-x64\install\bin\ffmpeg.exe -L
+.\third_party_build\lgpl-runtimes\windows-x64\install\bin\ffmpeg.exe -version
 ```
 
-Linux/macOSで `FRAMEBRIDGE_WITH_SPOUT2=ON` を指定した場合、CMakeは警告を出してSpout2を無効化し、`UnsupportedSpoutOutput` でビルドします。
+公開ZIPを作る前に次を確認してください。
 
-## libmpv
+- `ffmpeg.exe -L` がLGPL表示である
+- `ffmpeg.exe -version` に `--enable-gpl` / `--enable-nonfree` / `--enable-libx264` / `--enable-libx265` / `--enable-libxvid` がない
+- `runtime-manifest.json` に `license_mode: LGPL` と `-Dgpl=false` がある
+- コピーされたruntime dependency名に `x264`、`x265`、`libxvid`、`xvidcore` がない
+- ZIPに `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` が含まれる
 
-通常再生はlibmpv runtimeを動的ロードします。探索ヒント:
-
-- `FRAMEBRIDGE_MPV_LIBRARY`
-- `FRAMEBRIDGE_MPV_ROOT`
-- アプリ実行ファイルと同じディレクトリ
-- システムの動的ライブラリ探索パス
-
-## ffmpeg
-
-ffmpegはホバーサムネイル生成と旧キャプチャ実装に残っています。通常のPreview/NDI/Spout2映像送出の主経路では使いません。探索ヒント:
-
-- `FRAMEBRIDGE_FFMPEG`
-- `FRAMEBRIDGE_FFMPEG_ROOT`
-- アプリ実行ファイルと同じディレクトリ
-- `PATH`
-
-## yt-dlp / youtube-dl
-
-YouTube URLは `yt-dlp` または `youtube-dl` で実URLへ解決します。探索ヒント:
-
-- `FRAMEBRIDGE_YTDLP`
-- `FRAMEBRIDGE_YTDLP_ROOT`
-- アプリ実行ファイルと同じディレクトリ
-- `PATH`
-
-Cookieは既定で使いません。Cookieなしで渡せるextractor設定が必要な場合は、`FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS` を使います。
-
-## Windowsデプロイ
-
-Qt DLLが見つからない実行環境では、次を実行します。
-
-```powershell
-windeployqt --compiler-runtime --force build\WebFrameBridge.exe
-```
-
-この環境では `dxcompiler.dll` / `dxil.dll` が見つからない警告が出ることがありますが、WebFrameBridge本体のQt runtime配置は完了します。
-
-## 公開配布用パッケージ
-
-`windeployqt` や手動コピーで作った実行フォルダには、Qt DLL/plugin、Qt MultimediaのFFmpeg backend、libmpv、ffmpeg、NDI runtime、Spout2、MinGW runtimeなどが含まれる場合があります。ローカルのビルドディレクトリは開発・実機確認用であり、そのままpublic release assetにはしません。
-
-公開用パッケージは [public release package policy](public-release.md) に従って作成し、[Third-party notices](../THIRD_PARTY_NOTICES.md)、[Source offer](../SOURCE_OFFER.md)、`licenses/` を同梱します。標準公開パッケージでは、FFmpeg command-line executableとNDI runtime DLLは含めません。
-
-## このリポジトリでよく使う確認コマンド
-
-```powershell
-cmake --build build
-ctest --test-dir build --output-on-failure
-cmake --build build-sdk
-ctest --test-dir build-sdk --output-on-failure
-windeployqt --compiler-runtime --force build\WebFrameBridge.exe
-```
+ローカル開発用の既存build出力や証跡不明のruntimeは公開ZIPに含めません。

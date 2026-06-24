@@ -4,23 +4,19 @@
 
 ## 起動
 
-まずSDKなしスタブ構成でビルドして起動できます。
+NDI/Spout2をOBSで受信したい場合は、実SDK入りの実行ファイルを使います。
 
 ```powershell
-cmake -S . -B build -DFRAMEBRIDGE_WITH_NDI=OFF -DFRAMEBRIDGE_WITH_SPOUT2=OFF
-cmake --build build
-.\build\WebFrameBridge.exe
+.\build-real\WebFrameBridge.exe
 ```
 
-NDI/Spout2をOBSで受信したい場合は、NDI SDK / Spout2 SDKを指定してSDK有効構成をビルドします。
+SDKなしの動作確認だけなら、スタブビルドでも起動できます。
 
 ```powershell
-cmake -S . -B build-sdk -DFRAMEBRIDGE_WITH_NDI=ON -DFRAMEBRIDGE_WITH_SPOUT2=ON -DNDI_ROOT="C:\Program Files\NDI\NDI 6 SDK" -DSPOUT2_ROOT=C:\SDK\Spout2
-cmake --build build-sdk
-.\build-sdk\WebFrameBridge.exe
+.\build-mingw\WebFrameBridge.exe
 ```
 
-SDKなし構成は実際のNDI/Spout2 senderを作らないため、OBS受信確認には使えません。
+`build-mingw` は実際のNDI/Spout2 senderを作らないため、OBS受信確認には使えません。
 
 ## GUI操作
 
@@ -53,8 +49,6 @@ Linux/macOSでSpout2を選んだ場合、アプリは警告を出してクラッ
 
 ### NDI
 
-NDIを選択する場合は、NDI/Vizrtの技術を使用します。NDI情報とruntime/toolsは <https://ndi.video/> を参照してください。`NDI® is a registered trademark of Vizrt NDI AB`。
-
 1. WebFrameBridgeで `Output` を `NDI` または `NDI + Spout2` にします。
 2. `Name` にOBSで見つけやすい名前を入れます。
 3. `Load` して `Play` します。
@@ -64,43 +58,43 @@ NDIを選択する場合は、NDI/Vizrtの技術を使用します。NDI情報�
 
 ### Spout2
 
-1. WindowsでSDK有効構成の `WebFrameBridge.exe` を起動します。
+1. Windowsで `build-real\WebFrameBridge.exe` を起動します。
 2. `Output` を `Spout2` または `NDI + Spout2` にします。
 3. `Name` を設定し、`Load` して `Play` します。
 4. OBSでSpout2 Sourceを追加し、WebFrameBridgeのソース名を選びます。
 
-ソースが見つからない場合は、SDK有効構成で起動しているか、出力名が自動採番されていないか、OBS側でソース一覧を再選択できるかを確認してください。
+ソースが見つからない場合は、`build-real` を使っているか、出力名が自動採番されていないか、OBS側でソース一覧を再選択できるかを確認してください。
 
 ## CLI例
 
 Previewだけで自動再生:
 
 ```powershell
-.\build\WebFrameBridge.exe --url "https://example.com/video.mp4" --output preview --autoplay
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --output preview --autoplay
 ```
 
 NDIへ送信:
 
 ```powershell
-.\build-sdk\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "Program" --output ndi --width 1920 --height 1080 --fps 30 --autoplay --audio on
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "Program" --output ndi --width 1920 --height 1080 --fps 30 --autoplay --audio on
 ```
 
 Spout2へ送信:
 
 ```powershell
-.\build-sdk\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "SpoutProgram" --output spout --width 1920 --height 1080 --fps 30 --autoplay
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "SpoutProgram" --output spout --width 1920 --height 1080 --fps 30 --autoplay
 ```
 
 NDIとSpout2へ同時送信:
 
 ```powershell
-.\build-sdk\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "ProgramBoth" --output ndi-spout --width 1920 --height 1080 --fps 30 --autoplay --audio on
+.\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "ProgramBoth" --output ndi-spout --width 1920 --height 1080 --fps 30 --autoplay --audio on
 ```
 
 ループ再生、音声OFF:
 
 ```powershell
-.\build\WebFrameBridge.exe --url "https://example.com/live.m3u8" --name "LoopPreview" --output preview --autoplay --loop --audio off
+.\build-real\WebFrameBridge.exe --url "https://example.com/live.m3u8" --name "LoopPreview" --output preview --autoplay --loop --audio off
 ```
 
 CLI引数:
@@ -153,12 +147,12 @@ WebFrameBridgeはシングルインスタンス制御を入れていません。
 Qtの `bin` を `PATH` に追加するか、次を実行します。
 
 ```powershell
-windeployqt --compiler-runtime --force build\WebFrameBridge.exe
+windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 ```
 
 ### OBSでNDI/Spout2が見えない
 
-- SDK有効構成の `WebFrameBridge.exe` を使っているか確認します。
+- `build-real\WebFrameBridge.exe` を使っているか確認します。
 - `Output` が `Preview` になっていないか確認します。
 - `Name` が自動採番されていないか、アプリ下部の出力ステータスを確認します。
 - OBS側でソース一覧を再選択、またはOBSを再起動します。

@@ -202,5 +202,10 @@ if(FRAMEBRIDGE_BUILD_TESTS)
             Qt6::Test
     )
 
+    target_compile_definitions(framebridge_tests
+        PRIVATE
+            FRAMEBRIDGE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+
     add_test(NAME framebridge_tests COMMAND framebridge_tests)
 endif()

@@ -138,6 +138,7 @@ QStringList youtubeResolverCandidates()
     const QDir appDir(QCoreApplication::applicationDirPath());
     appendExecutableDirectory(candidates, appDir.absolutePath());
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("yt-dlp")));
+    appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../.deps/yt-dlp")));
     appendExecutableDirectory(candidates, appDir.filePath(QStringLiteral("../yt-dlp")));
 
     for (const QString& executableName : youtubeResolverNames()) {
