@@ -297,14 +297,14 @@ void FfmpegThumbnailer::startYoutubeResolver()
               << QStringLiteral("--no-playlist")
               << QStringLiteral("--no-warnings")
               << QStringLiteral("-f")
-              << QStringLiteral("bestvideo[ext=mp4]/best[ext=mp4]/bestvideo/best")
+              << youtubeMpvFormatSelector()
               << QStringLiteral("--get-url")
               << QStringLiteral("--extractor-args")
               << currentExtractorArgs(m_youtubeExtractorArgAttempts, m_youtubeExtractorArgIndex)
               << m_url;
 
     m_stage = Stage::YoutubeResolver;
-    startProcess(program, arguments, 8000);
+    startProcess(program, arguments, 12000);
 }
 
 void FfmpegThumbnailer::startFfmpeg(const QString& inputUrl)
@@ -336,7 +336,7 @@ void FfmpegThumbnailer::startFfmpeg(const QString& inputUrl)
               << QStringLiteral("pipe:1");
 
     m_stage = Stage::Ffmpeg;
-    startProcess(program, arguments, 6000);
+    startProcess(program, arguments, 12000);
 }
 
 void FfmpegThumbnailer::startFfmpegSeries(const QString& inputUrl)

@@ -392,6 +392,14 @@ private slots:
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("MpvFormatNodeMap")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("youtubeNoCookieMpvRawOptions")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("youtubeMpvFormatSelector")));
+
+        const QString thumbnailerPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/src/FfmpegThumbnailer.cpp");
+        QFile thumbnailer(thumbnailerPath);
+        QVERIFY2(thumbnailer.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(thumbnailerPath));
+        const QString thumbnailerText = QString::fromUtf8(thumbnailer.readAll());
+        QVERIFY(thumbnailerText.contains(QStringLiteral("youtubeMpvFormatSelector")));
+        QVERIFY(thumbnailerText.contains(QStringLiteral("Thumbnail preview timed out.")));
     }
 
     void localAudioOutputScalesFloatFrames()

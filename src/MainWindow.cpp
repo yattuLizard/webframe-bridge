@@ -1162,9 +1162,23 @@ void MainWindow::handleHoverThumbnailReady(const QString& url, double seconds, c
 
 void MainWindow::handleHoverThumbnailUnavailable(const QString& message)
 {
-    Q_UNUSED(message)
+    Logger::instance().warning(message);
     m_pendingHoverThumbnailKey.clear();
     if (!m_hoverPreviewPopup || !m_hoverPreviewPopup->isVisible()) {
+        return;
+    }
+
+    if (showCachedHoverThumbnail(m_hoverThumbnailSeconds, true)) {
+        return;
+    }
+
+    if (message.contains(QStringLiteral("timed out"), Qt::CaseInsensitive)) {
+        m_hoverPreviewImage->clear();
+        m_hoverPreviewImage->setText(QStringLiteral("Loading..."));
+        m_hoverPreviewHasImage = false;
+        if (m_hoverPreviewTimer) {
+            m_hoverPreviewTimer->start();
+        }
         return;
     }
 
