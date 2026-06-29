@@ -6,6 +6,7 @@
 namespace framebridge {
 
 QStringList youtubeExtractorArgAttempts();
+QString youtubeMpvFormatSelector();
 QStringList youtubeNoCookieArguments(const QString& extractorArgs);
 QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs);
 QString youtubeNoCookieTroubleshootingHint(const QString& details);

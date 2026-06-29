@@ -579,18 +579,20 @@ bool MpvRenderWidget::ensureMpvHandle()
     setMpvOption("keep-open", "yes");
     setMpvOption("force-window", "no");
     setMpvOption("vo", "libmpv");
-    setMpvOption("hwdec", "auto-safe");
+    setMpvOption("hwdec", "no");
 
     const QString youtubeResolver = resolvedYoutubeResolver();
     if (!youtubeResolver.isEmpty()) {
         const QByteArray scriptOptions = QByteArrayLiteral("ytdl_hook-ytdl_path=")
             + QDir::toNativeSeparators(youtubeResolver).toUtf8();
         setMpvOption("script-opts", scriptOptions.constData());
+        const QByteArray formatSelector = youtubeMpvFormatSelector().toUtf8();
+        setMpvOption("ytdl-format", formatSelector.constData());
 
         const QString extractorArgs = youtubeExtractorArgAttempts().first();
         setMpvYtdlRawOptions(extractorArgs);
-        Logger::instance().info(QStringLiteral("Using YouTube resolver for mpv without cookies: %1 (%2)")
-                                    .arg(youtubeResolver, extractorArgs));
+        Logger::instance().info(QStringLiteral("Using YouTube resolver for mpv without cookies: %1 (%2, format=%3)")
+                                    .arg(youtubeResolver, extractorArgs, youtubeMpvFormatSelector()));
     }
 
     Logger::instance().info(QStringLiteral("Initializing libmpv render runtime."));

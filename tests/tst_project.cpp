@@ -258,6 +258,11 @@ private slots:
         QVERIFY(attempts.size() > 1);
         QVERIFY(attempts.first().contains(QStringLiteral("youtube:player_client=")));
 
+        const QString formatSelector = youtubeMpvFormatSelector();
+        QVERIFY(formatSelector.contains(QStringLiteral("vcodec^=avc1")));
+        QVERIFY(formatSelector.contains(QStringLiteral("height<=1080")));
+        QVERIFY(!formatSelector.contains(QStringLiteral("av01")));
+
         const QStringList arguments = youtubeNoCookieArguments(attempts.first());
         QVERIFY(arguments.contains(QStringLiteral("--no-cookies")));
         QVERIFY(arguments.contains(QStringLiteral("--no-cookies-from-browser")));
@@ -381,8 +386,12 @@ private slots:
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("mpv_wait_event")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("mpv_set_option")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("ytdl-raw-options")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("ytdl-format")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("hwdec")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("\"no\"")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("MpvFormatNodeMap")));
         QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("youtubeNoCookieMpvRawOptions")));
+        QVERIFY(mpvRenderWidgetText.contains(QStringLiteral("youtubeMpvFormatSelector")));
     }
 
     void localAudioOutputScalesFloatFrames()

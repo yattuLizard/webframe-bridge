@@ -386,6 +386,7 @@ bool MpvPlayer::ensureInitialized()
     m_mpvSetOptionString(m_handle, "terminal", "no");
     m_mpvSetOptionString(m_handle, "msg-level", "all=v");
     m_mpvSetOptionString(m_handle, "ytdl", "yes");
+    m_mpvSetOptionString(m_handle, "hwdec", "no");
     const QString youtubeResolver = resolvedYoutubeResolver();
     if (!youtubeResolver.isEmpty()) {
         const QByteArray scriptOptions = QByteArrayLiteral("ytdl_hook-ytdl_path=")
@@ -395,9 +396,14 @@ bool MpvPlayer::ensureInitialized()
             Logger::instance().warning(QStringLiteral("Failed to set yt-dlp path for mpv: %1").arg(errorText(ytdlResult)));
         } else {
             const QString extractorArgs = youtubeExtractorArgAttempts().first();
+            const QByteArray formatSelector = youtubeMpvFormatSelector().toUtf8();
+            const int formatResult = m_mpvSetOptionString(m_handle, "ytdl-format", formatSelector.constData());
+            if (formatResult < 0) {
+                Logger::instance().warning(QStringLiteral("Failed to set mpv yt-dlp format selector: %1").arg(errorText(formatResult)));
+            }
             setMpvYtdlRawOptions(extractorArgs);
-            Logger::instance().info(QStringLiteral("Using YouTube resolver without cookies: %1 (%2)")
-                                        .arg(youtubeResolver, extractorArgs));
+            Logger::instance().info(QStringLiteral("Using YouTube resolver without cookies: %1 (%2, format=%3)")
+                                        .arg(youtubeResolver, extractorArgs, youtubeMpvFormatSelector()));
         }
     }
     m_mpvSetOptionString(m_handle, "keep-open", "yes");

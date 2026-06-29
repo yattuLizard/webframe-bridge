@@ -22,6 +22,16 @@ QStringList youtubeExtractorArgAttempts()
     return attempts;
 }
 
+QString youtubeMpvFormatSelector()
+{
+    return QStringLiteral(
+        "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[ext=m4a]/"
+        "bestvideo[vcodec^=avc1][height<=1080]+bestaudio/"
+        "bestvideo[vcodec^=avc1]+bestaudio[ext=m4a]/"
+        "best[ext=mp4][vcodec^=avc1]/"
+        "best[ext=mp4]/best");
+}
+
 QStringList youtubeNoCookieArguments(const QString& extractorArgs)
 {
     const QString effectiveExtractorArgs = extractorArgs.trimmed().isEmpty()
