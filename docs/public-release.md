@@ -28,7 +28,7 @@ NDI の再配布条件を確認できない場合、Release には標準 ZIP と
 - `build/`
 - `build-*`
 - `build-real/`
-- `build-pr*/`
+- 検証用ビルドディレクトリ
 - 開発用ログ、過去ビルド、未監査バイナリ
 - GPL 表示の `ffmpeg.exe`
 - 証跡不明の `libmpv-2.dll`
