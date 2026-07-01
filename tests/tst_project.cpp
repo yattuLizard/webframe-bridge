@@ -400,6 +400,16 @@ private slots:
         const QString thumbnailerText = QString::fromUtf8(thumbnailer.readAll());
         QVERIFY(thumbnailerText.contains(QStringLiteral("youtubeMpvFormatSelector")));
         QVERIFY(thumbnailerText.contains(QStringLiteral("Thumbnail preview timed out.")));
+
+        const QString mainWindowPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
+            + QStringLiteral("/src/MainWindow.cpp");
+        QFile mainWindow(mainWindowPath);
+        QVERIFY2(mainWindow.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mainWindowPath));
+        const QString mainWindowText = QString::fromUtf8(mainWindow.readAll());
+        QVERIFY(mainWindowText.contains(QStringLiteral("if (!m_options.url.isEmpty())")));
+        QVERIFY(mainWindowText.contains(QStringLiteral("const bool shouldStartPlayback = m_options.autoplay")));
+        QVERIFY(mainWindowText.contains(QStringLiteral("loadCurrentUrl(shouldStartPlayback)")));
+        QVERIFY(!mainWindowText.contains(QStringLiteral("!m_options.url.isEmpty() && m_options.autoplay")));
     }
 
     void localAudioOutputScalesFloatFrames()
