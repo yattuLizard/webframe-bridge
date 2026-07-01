@@ -1,18 +1,18 @@
 # Public Release Policy
 
-この文書は、WebFrameBridge `v0.1.0-mvp.1` を Draft Prerelease として配布するためのライセンスゲートと手順をまとめたものです。これは法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
+この文書は、WebFrameBridge `v1.0.0` を公開 Release として配布するためのライセンスゲートと手順をまとめたものです。これは法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 ## Release assets
 
 公開 Release には次の asset を置きます。
 
-1. `WebFrameBridge-v0.1.0-mvp.1-windows-x64.zip`
+1. `WebFrameBridge-v1.0.0-windows-x64.zip`
    - NDI runtime を含めない標準版
    - Qt runtime、LGPL 構成の FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offer を含める
-2. `WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi.zip`
+2. `WebFrameBridge-v1.0.0-windows-x64-ndi.zip`
    - 標準版に NDI runtime DLL と NDI ライセンス文書を追加した版
    - NDI SDK/runtime の再配布条件を確認し、EULA 要求を README、アプリ内表示、third-party notice、同梱ライセンス文書でカバーした場合だけ作成・公開する
-3. `WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source.zip`
+3. `WebFrameBridge-v1.0.0-lgpl-runtime-source.zip`
    - FFmpeg / mpv の対応 source archive、diff、configure / Meson logs、`runtime-manifest.json` を含める
 
 NDI の再配布条件を確認できない場合、Release には標準 ZIP と LGPL runtime source ZIP だけを含めます。
@@ -75,8 +75,8 @@ MSYS2 MinGW64 DLL を同梱した場合は、対応する license directory を 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64 `
-  -SourcePackageName WebFrameBridge-v0.1.0-mvp.1-lgpl-runtime-source `
+  -PackageName WebFrameBridge-v1.0.0-windows-x64 `
+  -SourcePackageName WebFrameBridge-v1.0.0-lgpl-runtime-source `
   -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe
 ```
 
@@ -85,7 +85,7 @@ NDI 同梱版:
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v0.1.0-mvp.1-windows-x64-ndi `
+  -PackageName WebFrameBridge-v1.0.0-windows-x64-ndi `
   -IncludeNdiRuntime `
   -NdiRuntimeDir "C:\Program Files\NDI\NDI 6 Runtime\v6" `
   -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe `

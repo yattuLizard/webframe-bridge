@@ -5,7 +5,7 @@ if(POLICY CMP0144)
 endif()
 
 project(WebFrameBridge
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "URL video player that bridges playback to NDI and Spout2 outputs"
     LANGUAGES CXX
 )
