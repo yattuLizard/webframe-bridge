@@ -66,15 +66,16 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v1.0.0-windows-x64 `
-  -SourcePackageName WebFrameBridge-v1.0.0-lgpl-runtime-source `
-  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe
+  -PackageName WebFrameBridge-v1.1.0-windows-x64 `
+  -SourcePackageName WebFrameBridge-v1.1.0-lgpl-runtime-source
 ```
+
+yt-dlpは `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を同梱します。事前に `--version` で最新か確認してください。指定する場合は絶対パスで書いてください。
 
 主な成果物:
 
-- `dist/WebFrameBridge-v1.0.0-windows-x64.zip`
-- `dist/WebFrameBridge-v1.0.0-lgpl-runtime-source.zip`
+- `dist/WebFrameBridge-v1.1.0-windows-x64.zip`
+- `dist/WebFrameBridge-v1.1.0-lgpl-runtime-source.zip`
 
 `package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、Qt runtime、コピーしたDLL依存、Spout2、yt-dlp、NDI同梱有無、SHA-256が記録されます。
 
@@ -85,10 +86,9 @@ NDI同梱ZIPは、NDI SDK/runtimeの再配布条件を確認し、アプリ内�
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v1.0.0-windows-x64-ndi `
+  -PackageName WebFrameBridge-v1.1.0-windows-x64-ndi `
   -IncludeNdiRuntime `
   -NdiRuntimeDir "C:\Program Files\NDI\NDI 6 Runtime\v6" `
-  -YtDlpPath C:\tools\yt-dlp\yt-dlp.exe `
   -SkipSourceArchive
 ```
 
