@@ -1,12 +1,12 @@
 # WebFrameBridge
 
-WebFrameBridgeは、URL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI/Spout2へ分配するC++/CMakeアプリです。1プロセス=1動画=1出力ソースとして動作するため、複数プロセスを同時起動して別々のURLと出力名で使えます。
+WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI/Spout2へ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
 
 ## 主な機能
 
 - MP4 URL、HLS URL、YouTube URLの再生
 - Preview、NDI、Spout2、NDI + Spout2の出力方式
-- WindowsのみSpout2出力を有効化し、Linux/macOSでは安全に警告して継続
+- Spout2出力はWindowsのみで有効化し、Linux/macOSでは警告を出してクラッシュせずに継続
 - URL、再生、一時停止、停止、音量、ミュート、ループ、音声出力、出力名、出力方式、幅/高さ/FPSのGUI操作
 - 再生位置バー、クリック/ドラッグseek、ホバーサムネイル
 - JSON設定保存とファイルログ
@@ -26,7 +26,7 @@ YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check y
 
 ## すぐ試す
 
-公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
+公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。アプリ本体は `app\WebFrameBridge.exe` で、標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
 
 実SDK入りのNDI/Spout2出力を確認する場合:
 
@@ -40,13 +40,13 @@ SDKなしスタブビルドを確認する場合:
 .\build-mingw\WebFrameBridge.exe
 ```
 
+OBSでNDI/Spout2の受信を確認するときは `build-real\WebFrameBridge.exe` を使います。`build-mingw` はSDKなしのスタブ出力なので、アプリ上は動いて見えても実際のNDI/Spout2 senderは作られません。
+
 `Qt6Core.dll` などが見つからない場合は、Qtの `bin` を `PATH` に追加するか、次を実行してください。
 
 ```powershell
 windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 ```
-
-OBSでNDI/Spout2を受信する確認には `build-real\WebFrameBridge.exe` を使います。`build-mingw` はSDKなしのスタブ出力なので、アプリ上は動いて見えても実際のNDI/Spout2 senderは作られません。
 
 ## CLI例
 
@@ -89,9 +89,9 @@ Previewのみ:
 
 WebFrameBridge本体はApache-2.0です。public binary packageには `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` を同梱します。アプリ内では `Help` > `Licenses...` からライセンス文書を確認できます。
 
-Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的に同梱し、Qt用MinGW runtimeとのDLL名衝突を避けるためFFmpeg/libmpv側だけ `fbstdcxx-6.dll` などのprivate alias名へ切り替えます。MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPにはQt runtime、`app/yt-dlp/yt-dlp.exe`、`app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
+Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的にたどって同梱します。このときQt用MinGW runtimeとDLL名が衝突しないよう、FFmpeg/libmpv側のDLLだけを `fbstdcxx-6.dll` などのprivate alias名へ切り替えます。MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPにはQt runtime、`app/yt-dlp/yt-dlp.exe`、`app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
 
-配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は、NDI SDK/runtimeの再配布条件を確認し、EULA要求をアプリ内表示、README/docs、Release notes、同梱ライセンス文書でカバーした場合だけ `app/Processing.NDI.Lib.x64.dll`、`licenses/NDI/NDI License Agreement.pdf`、`licenses/NDI/Processing.NDI.Lib.Licenses.txt` を追加して作成します。NDI DLLはアプリフォルダに置き、Windows system pathへインストールしません。NDI Toolsは同梱しません。
+配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は `app/Processing.NDI.Lib.x64.dll`、`licenses/NDI/NDI License Agreement.pdf`、`licenses/NDI/Processing.NDI.Lib.Licenses.txt` を追加して作成します。作成するのは、NDI SDK/runtimeの再配布条件を確認し、EULAの要求をアプリ内表示、README/docs、Release notes、同梱ライセンス文書でカバーした場合だけです。NDI DLLはアプリフォルダに置き、Windows system pathへインストールしません。NDI Toolsは同梱しません。
 
 NDI® is a registered trademark of Vizrt NDI AB. NDI information and tools are available from <https://ndi.video/> and <https://ndi.video/tools/>.
 

@@ -1,6 +1,6 @@
 # Build and Release Notes
 
-この文書は、WebFrameBridge をローカルでビルドし、Windows x64 向けの公開ZIPを作成する手順をまとめたものです。
+この文書は WebFrameBridge をローカルでビルドし、Windows x64 向けの公開ZIPを作成する手順をまとめたものです。
 
 ## 必要なもの
 
@@ -42,7 +42,7 @@ cmake --build build-release
 ctest --test-dir build-release --output-on-failure
 ```
 
-NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。標準公開ZIPにはNDI runtimeを含めません。NDI出力を使う利用者は、NDI/Vizrt が提供するruntimeまたはtoolsを別途導入してください。Spout2 runtime はWindows標準ZIPに `app/SpoutLibrary.dll` として同梱します。
+WebFrameBridge は実行時に NDI runtime の `Processing.NDI.Lib.x64.dll` を探します。標準公開ZIPにはNDI runtimeを含めません。NDI出力を使う利用者は、NDI/Vizrt が提供するruntimeまたはtoolsを別途導入してください。Spout2 runtime はWindows標準ZIPに `app/SpoutLibrary.dll` として同梱します。
 
 ## LGPL FFmpeg / libmpv runtime
 
@@ -70,7 +70,7 @@ NDI runtime は実行時に `Processing.NDI.Lib.x64.dll` を探索します。�
   -SourcePackageName WebFrameBridge-v1.1.0-lgpl-runtime-source
 ```
 
-yt-dlpは `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を同梱します。事前に `--version` で最新か確認してください。指定する場合は絶対パスで書いてください。
+`-YtDlpPath` を省略すると、yt-dlpとして `.deps\yt-dlp\yt-dlp.exe` を同梱します。事前に `--version` で最新か確認してください。`-YtDlpPath` を指定する場合は絶対パスで書いてください。
 
 主な成果物:
 
@@ -81,7 +81,7 @@ yt-dlpは `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を同梱し
 
 ## NDI同梱ZIP
 
-NDI同梱ZIPは、NDI SDK/runtimeの再配布条件を確認し、アプリ内表示、README/docs、Release notes、同梱ライセンス文書でEULA要求をカバーできた場合だけ作成・公開してください。
+NDI SDK/runtimeの再配布条件を確認し、アプリ内表示、README/docs、Release notes、同梱ライセンス文書でEULAの要求をカバーできた場合だけ、NDI同梱ZIPを作成・公開してください。
 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `

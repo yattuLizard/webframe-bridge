@@ -1,6 +1,6 @@
 # Public Release Policy
 
-この文書は、WebFrameBridge を公開 Release として配布するためのライセンスゲートと手順をまとめたものです。これは法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
+この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
 - 次回 Release: `v1.1.0`（yt-dlp の更新確認・自己更新機能を追加）
@@ -55,7 +55,7 @@ Spout2 runtime（`SpoutLibrary.dll`）は BSD 2-Clause なので、ライセン�
 
 ## LGPL runtime gate
 
-公開 ZIP に入れる FFmpeg と libmpv は、`scripts/build-lgpl-runtimes-windows.ps1` で作成した LGPL 自前ビルド runtime だけを使います。
+公開 ZIP に入れる FFmpeg と libmpv は、`scripts/build-lgpl-runtimes-windows.ps1` で LGPL 構成として自前ビルドした runtime だけを使います。
 
 必須の FFmpeg 条件:
 
@@ -86,13 +86,13 @@ Package script は次を検査します。
 
 MSYS2 MinGW64 DLL を同梱した場合は、対応する license directory を `licenses/MSYS2-MinGW64/` に含め、`package-verification.json` にファイル名、コピー元種別、SHA-256、private runtime import 検査結果を記録します。
 
-LGPL runtime を作り直していない場合、source ZIP の中身は前回 Release と同じでかまいません。ただし asset 名は今回の `<version>` に合わせて作り直します。
+LGPL runtime を作り直していない場合、source ZIP の中身は前回 Release と同じでかまいません。ただし asset は今回の `<version>` の名前で作り直します。
 
 ## yt-dlp
 
 YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生できなくなることがあります。Release ごとに最新の yt-dlp を同梱します。
 
-- Package script は `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を使う（環境変数 `FRAMEBRIDGE_YTDLP` が設定されている場合はそちらが優先されるので、Release 作業では未設定にしておく）。`-YtDlpPath` を指定する場合は絶対パスで書く
+- Package script は `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を使う。ただし環境変数 `FRAMEBRIDGE_YTDLP` が設定されている場合はそちらが優先されるので、Release 作業では未設定にしておく。`-YtDlpPath` を指定する場合は絶対パスで書く
 - 事前に `.deps\yt-dlp\yt-dlp.exe --version` を実行し、yt-dlp の最新 Release と一致することを確認する。古い場合は `.deps\yt-dlp\yt-dlp.exe -U` で更新する
 - `package-verification.json` には yt-dlp の SHA-256 だけが記録されるため、同梱した yt-dlp のバージョンは Release note に書く
 - 利用者は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱 yt-dlp を更新できる
@@ -137,7 +137,7 @@ NDI 同梱 ZIP を配布する場合は、Release ごとに NDI SDK/runtime の�
 
 アプリ/文書側の条件:
 
-- Output 選択 NDI の近くに `ndi.video` へのリンクを表示する
+- `Output` の選択肢 NDI の近くに `ndi.video` へのリンクを表示する
 - About / Licenses 画面で `NDI(R) is a registered trademark of Vizrt NDI AB` を確認できる
 - README、docs、Release notes で NDI 同梱版が NDI License Agreement の対象であることを書く
 - NDI Tools は同梱せず、必要な場合は `https://ndi.video/tools/` へ案内する

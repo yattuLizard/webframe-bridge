@@ -1,6 +1,6 @@
 # MVPステータス
 
-このメモは、現在のWebFrameBridge MVPの実装状況をまとめたものです。使い方は [usage.md](usage.md)、ビルド手順は [build.md](build.md) を参照してください。
+このメモは現在のWebFrameBridge MVPの実装状況をまとめたものです。使い方は [usage.md](usage.md)、ビルド手順は [build.md](build.md) を参照してください。
 
 ## 実装済み
 
@@ -11,7 +11,7 @@
 - `OutputManager` / `IOutputSink` によるPreview/NDI/Spout2抽象化
 - SDKなしでもビルドできる `StubNdiOutput` / `StubSpoutOutput`
 - Windows以外でSpout2を指定した場合に警告して継続する `UnsupportedSpoutOutput`
-- 出力名重複時の `Name`、`Name-2`、`Name-3` 形式の自動採番
+- 出力名が重複したときの `Name`、`Name-2`、`Name-3` 形式の自動採番
 - NDIとSpout2の同時出力モード `ndi-spout`
 - libmpv render APIで描画したOpenGLフレームをPreviewへ表示する再生経路
 - Spout2へOpenGL textureを `SendTexture` で送信するGPU経路

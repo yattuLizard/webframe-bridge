@@ -1,6 +1,6 @@
 # 使い方
 
-このページは、WebFrameBridgeを起動してURL動画をPreview/NDI/Spout2へ送るための操作メモです。ビルドやSDK導入は [build.md](build.md) を参照してください。
+このページはWebFrameBridgeを起動してURL動画をPreview/NDI/Spout2へ送るための操作メモです。ビルドやSDK導入は [build.md](build.md) を参照してください。
 
 ## 起動
 
@@ -43,7 +43,7 @@ SDKなしの動作確認だけなら、スタブビルドでも起動できま�
 | `Spout2` | Spout2映像 | Windowsのみ |
 | `NDI + Spout2` | NDI映像 + Spout2映像 | Spout2はWindowsのみ |
 
-Linux/macOSでSpout2を選んだ場合、アプリは警告を出してクラッシュせず継続します。`NDI + Spout2` の場合は、Spout2を無効化してNDI側だけ継続します。
+Linux/macOSでSpout2を選んだ場合、アプリは警告を出し、クラッシュせずに動作を続けます。`NDI + Spout2` を選んだ場合はSpout2を無効化し、NDIの出力だけを続けます。
 
 ## OBSで受信する
 
@@ -54,7 +54,7 @@ Linux/macOSでSpout2を選んだ場合、アプリは警告を出してクラッ
 3. `Load` して `Play` します。
 4. OBSでNDI Sourceを追加し、WebFrameBridgeのソース名を選びます。
 
-遅延が大きい場合は、OBS側のNDI Source設定で低遅延系の設定やバッファ無効化を試してください。ネットワーク越しではなく同一PC内でも、OBS側のバッファ設定で遅延が増えることがあります。
+ネットワーク越しではなく同一PC内で受信していても、OBS側のバッファ設定によって遅延が増えることがあります。遅延が大きい場合は、OBS側のNDI Source設定で低遅延系の設定やバッファ無効化を試してください。
 
 ### Spout2
 
@@ -113,7 +113,7 @@ CLI引数:
 
 ## YouTube URL
 
-YouTube URLは、mpvのytdl hookから `yt-dlp` または `youtube-dl` を使って再生します。Cookieは既定で使いません。
+YouTube URLはmpvのytdl hookから `yt-dlp` または `youtube-dl` を使って再生します。Cookieは既定で使いません。
 
 解決に失敗する場合は、次を確認してください。
 
@@ -130,7 +130,7 @@ YouTube側の仕様変更により、古い `yt-dlp` では急に再生できな
 - `Update yt-dlp` は `yt-dlp -U`（yt-dlp自身の更新機能。公式リリースを取得してチェックサムを検証します）を実行し、完了後にバージョンを再確認します
 - `yt-dlp.exe` のあるフォルダに書き込み権限が必要です。`Program Files` など書き込めない場所に置いている場合は、書き込めるフォルダへ移すか手動で差し替えてください
 - 自己更新は `yt-dlp` のみ対応です。`youtube-dl` やpip / パッケージマネージャーで入れた `yt-dlp` は、それぞれの方法で更新してください
-- 更新後の `yt-dlp` は、次に読み込むURLから使用されます
+- 更新後の `yt-dlp` は次に読み込むURLから使用されます
 
 ## 複数起動と出力名
 
