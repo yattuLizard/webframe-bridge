@@ -91,6 +91,7 @@ try {
         Copy-Item -LiteralPath $exe -Destination (Join-Path $destinationFull "yt-dlp.exe") -Force
     }
 
+    Copy-Item -LiteralPath $sums -Destination (Join-Path $sourceDir "SHA2-256SUMS") -Force
     Copy-Item -LiteralPath $tarball -Destination (Join-Path $sourceDir "yt-dlp.tar.gz") -Force
     Copy-Item -LiteralPath $thirdParty -Destination (Join-Path $sourceDir "THIRD_PARTY_LICENSES.txt") -Force
 } finally {

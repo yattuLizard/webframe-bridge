@@ -397,6 +397,11 @@ private slots:
         QVERIFY(!sourceOffer.contains(QStringLiteral("繝")));
         QVERIFY(sourceOffer.contains(QStringLiteral("yt-dlp/yt-dlp-<version>.tar.gz")));
         QVERIFY(sourceOffer.contains(QStringLiteral("msys2-sources/")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("## Written offer")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("third-party-source.zip")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("gcc-qt-toolchain/")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("Mesa")));
+        QVERIFY(!thirdPartyNotices.contains(QStringLiteral("uses Qt-provided dynamic FFmpeg backend files")));
 
         const QString ndiNotice = LicenseDialog::bundledLicenseText(QStringLiteral("NDI-Runtime-Notice.txt"));
         QVERIFY(ndiNotice.contains(QStringLiteral("Terms that apply to the NDI components")));
@@ -442,7 +447,14 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-Spout2Runtime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));
-        QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenEmbeddedReleaseStrings")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenReleaseStrings")));
+        QVERIFY(packageScriptText.contains(QStringLiteral(".release-forbidden-strings.txt")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Update-CopiedDependencyHashes")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeSourceCommits")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-YtDlpOfficialHash")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Test-Msys2SourceSignature")));
+        // The temporary git config holds local paths and must stay out of the source ZIP.
+        QVERIFY(packageScriptText.contains(QStringLiteral("WebFrameBridge-gitconfig-")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Replace-QtFfmpegMediaRuntime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Enable-PrivateMingwRuntimeAliases")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Rename-ImportedDllNameInBinary")));

@@ -358,11 +358,13 @@ function Copy-YtDlpRuntime {
     $sourceDir = Join-Path (Resolve-FullPath $YtDlpSourceRoot) $version
     $sourceTarball = Join-Path $sourceDir "yt-dlp.tar.gz"
     $thirdPartyLicenses = Join-Path $sourceDir "THIRD_PARTY_LICENSES.txt"
-    foreach ($required in @($sourceTarball, $thirdPartyLicenses)) {
+    $officialSums = Join-Path $sourceDir "SHA2-256SUMS"
+    foreach ($required in @($sourceTarball, $thirdPartyLicenses, $officialSums)) {
         if (-not (Test-Path -LiteralPath $required)) {
-            throw "yt-dlp $version redistribution file was not found: $required. Run scripts/fetch-yt-dlp-windows.ps1 -Version $version -SourceOnly."
+            throw "yt-dlp $version redistribution file was not found: $(Split-Path -Leaf $required). Run scripts/fetch-yt-dlp-windows.ps1 -Version $version -SourceOnly."
         }
     }
+    Test-YtDlpOfficialHash -ExecutablePath $resolved -SumsPath $officialSums | Out-Null
 
     $targetDir = Join-Path $DestinationAppDir "yt-dlp"
     New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
@@ -376,6 +378,7 @@ function Copy-YtDlpRuntime {
         source = $resolved
         path = "app/yt-dlp/yt-dlp.exe"
         sha256 = Get-FileSha256 $target
+        matches_official_sha2_256sums = $true
         third_party_licenses = [ordered]@{
             source = $thirdPartyLicenses
             path = "licenses/yt-dlp/THIRD_PARTY_LICENSES.txt"
@@ -387,6 +390,111 @@ function Copy-YtDlpRuntime {
             sha256 = Get-FileSha256 $sourceTarball
         }
     }
+}
+
+function Update-CopiedDependencyHashes {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Dependencies,
+        [Parameter(Mandatory = $true)][string]$StagingDir
+    )
+
+    # Dependencies are hashed when copied, but strip and the private MinGW import
+    # rewrite change some of them afterwards, and some are replaced or removed.
+    # Record the copy-time hash separately and the hash of the file actually shipped.
+    foreach ($dependency in $Dependencies) {
+        if ($dependency.Contains("sha256")) {
+            $dependency["copied_sha256"] = $dependency["sha256"]
+            $dependency.Remove("sha256")
+        }
+        $path = Join-Path $StagingDir ($dependency["path"].Replace("/", "\"))
+        if (Test-Path -LiteralPath $path) {
+            $dependency["shipped"] = $true
+            $dependency["final_sha256"] = Get-FileSha256 $path
+        } else {
+            $dependency["shipped"] = $false
+            $dependency["note"] = "Replaced or removed by a later packaging step; see the files list for what is shipped."
+        }
+    }
+}
+
+function Get-PackageFileHashes {
+    param([Parameter(Mandatory = $true)][string]$StagingDir)
+
+    $root = (Resolve-FullPath $StagingDir).TrimEnd("\")
+    $files = New-Object System.Collections.Generic.List[object]
+    foreach ($file in (Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName)) {
+        $relative = $file.FullName.Substring($root.Length + 1).Replace("\", "/")
+        if ($relative -eq "package-verification.json") {
+            continue
+        }
+        $files.Add([ordered]@{
+            path = $relative
+            size_bytes = $file.Length
+            sha256 = Get-FileSha256 $file.FullName
+        })
+    }
+    return $files
+}
+
+function Test-RuntimeSourceCommits {
+    param(
+        [Parameter(Mandatory = $true)]$Manifest,
+        [Parameter(Mandatory = $true)][string]$SourceRoot
+    )
+
+    foreach ($component in @("ffmpeg", "mpv")) {
+        $expected = [string]$Manifest.$component.commit
+        $sourceDir = Join-Path $SourceRoot $component
+        $actual = (Invoke-NativeText -FilePath "git" -Arguments @("-C", $sourceDir, "-c", "safe.directory=*", "rev-parse", "HEAD")).Trim()
+        if ([string]::IsNullOrWhiteSpace($expected) -or $actual -ne $expected) {
+            throw "$component source HEAD ($actual) does not match runtime-manifest.json commit ($expected)."
+        }
+        $status = (Invoke-NativeText -FilePath "git" -Arguments @("-C", $sourceDir, "-c", "safe.directory=*", "status", "--porcelain", "--untracked-files=no")).Trim()
+        if ($status.Length -gt 0) {
+            throw "$component source tree has uncommitted changes; the source archive would not match the built binaries."
+        }
+    }
+}
+
+function Test-YtDlpOfficialHash {
+    param(
+        [Parameter(Mandatory = $true)][string]$ExecutablePath,
+        [Parameter(Mandatory = $true)][string]$SumsPath
+    )
+
+    $actual = Get-FileSha256 $ExecutablePath
+    foreach ($line in Get-Content -LiteralPath $SumsPath) {
+        $parts = $line -split '\s+', 2
+        if ($parts.Count -eq 2 -and $parts[1].Trim() -eq "yt-dlp.exe") {
+            if ($parts[0].ToLowerInvariant() -ne $actual) {
+                throw "yt-dlp.exe does not match the official SHA2-256SUMS of its release."
+            }
+            return $true
+        }
+    }
+    throw "SHA2-256SUMS does not list yt-dlp.exe."
+}
+
+function Test-Msys2SourceSignature {
+    param(
+        [Parameter(Mandatory = $true)][string]$PackagePath,
+        [Parameter(Mandatory = $true)][string]$SignatureUrl,
+        [Parameter(Mandatory = $true)][string]$Msys2Root
+    )
+
+    $signaturePath = $PackagePath + ".sig"
+    if (-not (Test-Path -LiteralPath $signaturePath)) {
+        Invoke-WebRequest -UseBasicParsing -Uri $SignatureUrl -OutFile $signaturePath
+    }
+    $full = Resolve-FullPath $signaturePath
+    $msysPath = "/" + $full.Substring(0, 1).ToLowerInvariant() + $full.Substring(2).Replace("\", "/")
+    $bash = Join-Path $Msys2Root "usr\bin\bash.exe"
+    $output = & $bash -lc "gpg --homedir /etc/pacman.d/gnupg --status-fd 1 --verify '$msysPath' 2>/dev/null"
+    $validSig = @($output | Where-Object { $_ -match '^\[GNUPG:\] VALIDSIG ([0-9A-F]+)' })
+    if ($validSig.Count -eq 0) {
+        throw "MSYS2 source package signature could not be verified: $(Split-Path -Leaf $PackagePath)"
+    }
+    return ($validSig[0] -replace '^\[GNUPG:\] VALIDSIG ([0-9A-F]+).*$', '$1')
 }
 
 function Copy-YtDlpLicenseMaterial {
@@ -538,7 +646,8 @@ function Write-Msys2PackageList {
 function Get-Msys2SourcePackages {
     param(
         [Parameter(Mandatory = $true)][object[]]$Packages,
-        [Parameter(Mandatory = $true)][string]$CacheDir
+        [Parameter(Mandatory = $true)][string]$CacheDir,
+        [Parameter(Mandatory = $true)][string]$Msys2Root
     )
 
     $cacheFull = Resolve-FullPath $CacheDir
@@ -553,10 +662,12 @@ function Get-Msys2SourcePackages {
             Write-Host "Downloading MSYS2 source package: $($package.source_package)"
             Invoke-WebRequest -UseBasicParsing -Uri $package.source_url -OutFile $path
         }
+        $signingKey = Test-Msys2SourceSignature -PackagePath $path -SignatureUrl ($package.source_url + ".sig") -Msys2Root $Msys2Root
         $files.Add([ordered]@{
             name = $package.source_package
             path = $path
             sha256 = Get-FileSha256 $path
+            signature_key = $signingKey
         })
     }
     return $files
@@ -906,19 +1017,87 @@ function Test-NoForbiddenRuntimeDependencyNames {
     }
 }
 
-function Test-NoForbiddenEmbeddedReleaseStrings {
-    param([Parameter(Mandatory = $true)][string[]]$Paths)
-
-    $forbiddenStrings = @(
+function Add-PathVariants {
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$List,
+        [string]$Path
     )
 
-    foreach ($path in $Paths) {
-        $bytes = [System.IO.File]::ReadAllBytes($path)
-        $asciiText = [System.Text.Encoding]::ASCII.GetString($bytes)
-        $utf16Text = [System.Text.Encoding]::Unicode.GetString($bytes)
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return
+    }
+    $full = (Resolve-FullPath $Path).TrimEnd("\", "/")
+    $List.Add($full)
+    $List.Add($full.Replace("\", "/"))
+    if ($full.Length -ge 2 -and $full[1] -eq ":") {
+        $List.Add("/" + $full.Substring(0, 1).ToLowerInvariant() + $full.Substring(2).Replace("\", "/"))
+    }
+}
+
+function Get-ForbiddenReleaseStrings {
+    param([switch]$IncludeRepositoryPaths)
+
+    # Nothing machine-specific is written in this script. The user profile and the
+    # repository location are taken from the current machine, and extra strings can
+    # be listed in the git-ignored file .release-forbidden-strings.txt (one per line)
+    # or in FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS (separated by ';').
+    $strings = New-Object System.Collections.Generic.List[string]
+    Add-PathVariants -List $strings -Path $env:USERPROFILE
+    if ($IncludeRepositoryPaths) {
+        Add-PathVariants -List $strings -Path $repoRoot
+        Add-PathVariants -List $strings -Path (Split-Path -Parent $repoRoot)
+    }
+
+    $extraFile = Join-Path $repoRoot ".release-forbidden-strings.txt"
+    if (Test-Path -LiteralPath $extraFile) {
+        foreach ($line in Get-Content -LiteralPath $extraFile -Encoding UTF8) {
+            $trimmed = $line.Trim()
+            if ($trimmed.Length -gt 0 -and -not $trimmed.StartsWith("#")) {
+                $strings.Add($trimmed)
+            }
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS)) {
+        foreach ($entry in ($env:FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS -split ';')) {
+            if ($entry.Trim().Length -gt 0) {
+                $strings.Add($entry.Trim())
+            }
+        }
+    }
+    return @($strings | Where-Object { $_.Length -ge 3 } | Select-Object -Unique)
+}
+
+function Test-NoForbiddenReleaseStrings {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [string[]]$SkipExtensions = @()
+    )
+
+    # Binaries may embed the LGPL runtime build prefix, which lives inside the
+    # repository, so only the user profile and the extra strings are checked there.
+    # Text files must not contain any local repository path either.
+    $binaryForbidden = Get-ForbiddenReleaseStrings
+    $textForbidden = Get-ForbiddenReleaseStrings -IncludeRepositoryPaths
+    $binaryExtensions = @(".exe", ".dll", ".pdf", ".qm", ".zip", ".gz", ".zst", ".xz", ".bz2")
+
+    foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -File) {
+        $extension = $file.Extension.ToLowerInvariant()
+        if ($extension -in $SkipExtensions) {
+            continue
+        }
+        $forbiddenStrings = if ($extension -in $binaryExtensions) { $binaryForbidden } else { $textForbidden }
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        $texts = @(
+            [System.Text.Encoding]::ASCII.GetString($bytes),
+            [System.Text.Encoding]::Unicode.GetString($bytes),
+            [System.Text.Encoding]::UTF8.GetString($bytes)
+        )
         foreach ($forbidden in $forbiddenStrings) {
-            if ($asciiText.Contains($forbidden) -or $utf16Text.Contains($forbidden)) {
-                throw "Forbidden local build string '$forbidden' was found in packaged binary: $path"
+            foreach ($text in $texts) {
+                if ($text.IndexOf($forbidden, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    $relative = $file.FullName.Substring($Root.Length).TrimStart("\", "/")
+                    throw "A local machine string was found in a release file: $relative"
+                }
             }
         }
     }
@@ -1483,7 +1662,11 @@ function New-SourceOfferArchive {
 
         $ffmpegSafeDirectory = (Resolve-FullPath $ffmpegSource).Replace("\", "/")
         $mpvSafeDirectory = (Resolve-FullPath $mpvSource).Replace("\", "/")
-        $gitConfigPath = Join-Path $tempRoot "gitconfig"
+        # Keep the temporary git config (it holds local absolute paths) out of the
+        # directory that is compressed into the public source ZIP.
+        $gitConfigDir = Join-Path ([System.IO.Path]::GetTempPath()) ("WebFrameBridge-gitconfig-" + [System.Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Force -Path $gitConfigDir | Out-Null
+        $gitConfigPath = Join-Path $gitConfigDir "gitconfig"
         @(
             "[safe]",
             "    directory = $ffmpegSafeDirectory",
@@ -1499,6 +1682,7 @@ function New-SourceOfferArchive {
             if ($LASTEXITCODE -ne 0) { throw "git archive failed for mpv." }
         } finally {
             $env:GIT_CONFIG_GLOBAL = $previousGitConfigGlobal
+            Remove-Item -LiteralPath $gitConfigDir -Recurse -Force -ErrorAction SilentlyContinue
         }
 
         if ($null -eq $PublicManifest) {
@@ -1556,6 +1740,7 @@ function New-SourceOfferArchive {
         if (Test-Path -LiteralPath $DestinationZip) {
             Remove-Item -LiteralPath $DestinationZip -Force
         }
+        Test-NoForbiddenReleaseStrings -Root $tempRoot
         Compress-Archive -Path (Join-Path $tempRoot "*") -DestinationPath $DestinationZip -Force
     } finally {
         if (Test-Path -LiteralPath $tempRoot) {
@@ -1585,6 +1770,7 @@ $ffmpegExe = Join-Path $runtimeBin "ffmpeg.exe"
 $ffmpegCheck = Test-FfmpegLgpl $ffmpegExe
 $manifest = Test-RuntimeManifest $runtimeManifestFull
 Test-RuntimeArtifactHashes -Manifest $manifest -RuntimeRoot $runtimeDirFull
+Test-RuntimeSourceCommits -Manifest $manifest -SourceRoot (Join-Path (Split-Path -Parent $runtimeDirFull) "src")
 $publicManifest = ConvertTo-PublicJsonValue $manifest
 $objdumpExe = Resolve-ObjdumpPath
 $stripExe = Resolve-StripPath -ObjdumpExe $objdumpExe
@@ -1655,19 +1841,6 @@ if ($IncludeNdiRuntime) {
     }
 }
 
-$embeddedStringCheckPaths = @(
-    (Join-Path $appDir "WebFrameBridge.exe"),
-    (Join-Path $appDir "SpoutLibrary.dll"),
-    (Join-Path $mpvDir "libmpv-2.dll"),
-    (Join-Path $ffmpegDir "ffmpeg.exe")
-)
-$embeddedStringCheckPaths += @(Get-BundledFfmpegRuntimeDllNames | ForEach-Object { Join-Path $appDir $_ })
-$embeddedStringCheckPaths += @((Get-PrivateMingwRuntimeDllMap).Values | ForEach-Object { Join-Path $appDir $_ })
-if ($IncludeNdiRuntime) {
-    $embeddedStringCheckPaths += (Join-Path $appDir "Processing.NDI.Lib.x64.dll")
-}
-Test-NoForbiddenEmbeddedReleaseStrings -Paths $embeddedStringCheckPaths
-
 New-Item -ItemType Directory -Force -Path (Join-Path $stagingDir "docs") | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot "docs\public-release.md") -Destination (Join-Path $stagingDir "docs\public-release.md") -Force
 Write-LauncherScripts -StagingDir $stagingDir
@@ -1707,8 +1880,11 @@ $verification = [ordered]@{
         }
     )
 }
+Update-CopiedDependencyHashes -Dependencies (@($ffmpegDependencies) + @($mpvDependencies)) -StagingDir $stagingDir
+$verification["files"] = @(Get-PackageFileHashes -StagingDir $stagingDir)
 $publicVerification = ConvertTo-PublicJsonValue $verification
 $publicVerification | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $stagingDir "package-verification.json") -Encoding UTF8
+Test-NoForbiddenReleaseStrings -Root $stagingDir
 
 $zipPath = Join-Path $outputDirFull ($PackageName + ".zip")
 if (Test-Path -LiteralPath $zipPath) {
@@ -1723,7 +1899,7 @@ if (-not $SkipSourceArchive) {
         $sourceArchiveBaseName = $PackageName + "-source"
     }
     $sourceZip = Join-Path $outputDirFull ($sourceArchiveBaseName + ".zip")
-    $msys2SourceFiles = @(Get-Msys2SourcePackages -Packages $msys2Packages -CacheDir $Msys2SourceCacheDir)
+    $msys2SourceFiles = @(Get-Msys2SourcePackages -Packages $msys2Packages -CacheDir $Msys2SourceCacheDir -Msys2Root $msys2Root)
     New-SourceOfferArchive -RuntimeBuildRoot $runtimeBuildRoot -DestinationZip $sourceZip -ManifestPath $runtimeManifestFull -PublicManifest $publicManifest `
         -YtDlpInfo $ytDlpPackageInfo -Msys2Packages $msys2Packages -Msys2SourceFiles $msys2SourceFiles
 }

@@ -223,3 +223,6 @@ coverage/
 coverage.xml
 lcov.info
 .junit/
+
+# Local strings that must never appear in release files (see scripts/package-public-release-windows.ps1)
+.release-forbidden-strings.txt

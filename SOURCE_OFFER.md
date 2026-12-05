@@ -2,6 +2,15 @@
 
 This document is distributed with WebFrameBridge public releases to identify corresponding source locations for bundled open-source runtime components and to describe how users can replace dynamically linked LGPL-covered libraries.
 
+Each Windows release publishes two source ZIPs beside the binary ZIPs:
+
+- `WebFrameBridge-v<version>-lgpl-runtime-source.zip`: FFmpeg and mpv sources with build logs and the runtime manifest, the bundled yt-dlp source, and the MSYS2 source packages of the LGPL/GPL-licensed runtime dependencies
+- `WebFrameBridge-v<version>-third-party-source.zip`: the Qt module sources, the GCC runtime sources from both toolchains, and the copyleft Python packages inside `yt-dlp.exe`. `SOURCES.md` in that ZIP lists what each archive corresponds to, its SHA-256, and how it was verified
+
+## Written offer
+
+For at least three years after the last distribution of a WebFrameBridge binary release, the WebFrameBridge maintainer will provide the complete corresponding source code of every GPL-, LGPL-, or MPL-licensed component included in that release, for no more than the cost of physically performing the source distribution. To request it, open an issue at <https://github.com/yattuLizard/webframe-bridge/issues> and name the release version and the component.
+
 ## WebFrameBridge
 
 - License: Apache-2.0
@@ -12,20 +21,21 @@ This document is distributed with WebFrameBridge public releases to identify cor
 
 - Standard package use: dynamically linked Qt runtime DLLs and plugins
 - License option used by the standard package: LGPLv3 for the listed Qt modules
-- Source archive: <https://download.qt.io/official_releases/qt/6.8/6.8.3/single/>
+- Deployed modules: qtbase (Qt6Core, Qt6Gui, Qt6Widgets, Qt6Network, Qt6OpenGL, Qt6OpenGLWidgets, and the platforms, styles, tls, networkinformation, generic, and imageformats plugins), qtmultimedia (Qt6Multimedia and the multimedia plugin), qtsvg (Qt6Svg, the SVG icon engine and image format plugin), and qttranslations (`translations/`)
+- Binaries: the unmodified official Qt 6.8.3 MinGW 13.1.0 64-bit binaries, deployed with `windeployqt`
+- Corresponding source: `qt/*-everywhere-src-6.8.3.tar.xz` in the third-party source ZIP, verified against the official Qt `md5sums.txt`
+- Upstream source: <https://download.qt.io/archive/qt/6.8/6.8.3/submodules/>
 - Qt third-party license index: <https://doc.qt.io/qt-6/licenses-used-in-qt.html>
 - Local license texts: `licenses/LGPL-3.0.txt`, `licenses/GPL-3.0.txt`
 
 Users may replace Qt DLLs and Qt plugins in the application directory with ABI-compatible Qt builds. WebFrameBridge does not apply DRM or installation restrictions that prevent replacing those dynamic libraries.
 
-## Qt Multimedia FFmpeg backend
+## FFmpeg libraries in the application folder
 
-- Standard package use: dynamic FFmpeg backend files deployed by Qt Multimedia
-- Source information: Qt 6.8.3 source archive and Qt third-party license/SBOM references above
-- FFmpeg project source: <https://ffmpeg.org/download.html>
+`windeployqt` deploys the Qt Multimedia FFmpeg backend (`multimedia/ffmpegmediaplugin.dll` and the FFmpeg DLLs built by Qt). The package script removes that backend and its FFmpeg DLLs and places the WebFrameBridge LGPL FFmpeg build (`avcodec-61.dll`, `avformat-61.dll`, `avutil-59.dll`, `avdevice-61.dll`, `avfilter-10.dll`, `swresample-5.dll`, `swscale-8.dll`) in `app/` instead, so that libmpv and the application load the same FFmpeg ABI. Qt Multimedia uses its Windows Media Foundation backend (`multimedia/windowsmediaplugin.dll`). The removal and replacement are recorded in `package-verification.json` under `qt_ffmpeg_media_runtime`.
+
+- Source of the FFmpeg DLLs in `app/`: the same FFmpeg source as `app/ffmpeg/`, recorded in `runtime-manifest.json` and included in the runtime source ZIP
 - Local license texts: `licenses/LGPL-2.1.txt`, `licenses/GPL-2.0.txt`, `licenses/GPL-3.0.txt`
-
-FFmpeg backend DLL names are kept in their deployed form. The standard package does not rename FFmpeg DLLs to hide their origin.
 
 ## libmpv
 
@@ -45,7 +55,7 @@ If a release package uses a GPL libmpv build instead of an LGPL-compatible build
 - License of the bundled executable: GPL-3.0-or-later. The yt-dlp source code itself is released under the Unlicense, but the official Windows executable is built with PyInstaller and contains GPLv3-or-later code, so the combined executable is distributed under GPL-3.0-or-later.
 - Corresponding source: the runtime source ZIP published beside each binary release contains `yt-dlp/yt-dlp-<version>.tar.gz`, the official source tarball for the exact yt-dlp version that the package bundles, and `yt-dlp/THIRD_PARTY_LICENSES.txt`. The bundled version and SHA-256 hashes are recorded in `package-verification.json` under `yt_dlp`.
 - Upstream source: <https://github.com/yt-dlp/yt-dlp>
-- Third-party components inside `yt-dlp.exe`: listed with their licenses and project URLs in `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`. Their source code is available from those projects.
+- Third-party components inside `yt-dlp.exe`: listed with their licenses and project URLs in `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`. The sources of the copyleft Python packages bundled in the Windows executable (mutagen, GPL-2.0-or-later; certifi, MPL-2.0) are in `yt-dlp-components/` of the third-party source ZIP. The other bundled components are under permissive licenses, and their sources are available from the projects listed there.
 - Local license texts: `licenses/GPL-3.0.txt`, `licenses/Unlicense.txt`, `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`
 
 If you cannot obtain the corresponding source for the bundled `yt-dlp.exe` from the locations above, open an issue at <https://github.com/yattuLizard/webframe-bridge/issues> and the source will be provided. This offer is valid for at least three years after the last distribution of the binary release.
@@ -64,6 +74,8 @@ The application's `Tools` > `Check yt-dlp Updates...` menu runs yt-dlp's own upd
 - Standard package use: runtime DLLs required by the MinGW build
 - Components: `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, and private aliased copies such as `fbstdcxx-6.dll`, `fb_gcc_s_seh-1.dll`, and `fbwinpthread-1.dll`
 - License texts: `licenses/GPL-3.0.txt`, `licenses/GCC-Runtime-Library-Exception-3.1.txt`, `licenses/MinGW-w64-runtime.txt`
+- Source of `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, and `libwinpthread-1.dll` (Qt MinGW 13.1.0 toolchain, MinGW-builds x86_64-13.1.0-release-posix-seh-msvcrt-rt_v11-rev1): `gcc-qt-toolchain/` in the third-party source ZIP, which contains the signature-verified GCC 13.1.0 source, the MinGW-builds scripts and patches at the revision used for that toolchain, the mingw-w64 v11.0.0 source, and the toolchain `build-info.txt`
+- Source of `fbstdcxx-6.dll` and `fb_gcc_s_seh-1.dll` (MSYS2 GCC runtime): `gcc-msys2/` in the third-party source ZIP contains the signature-verified MSYS2 GCC source package. `fbwinpthread-1.dll` comes from the MSYS2 winpthreads package listed in `licenses/MSYS2-MinGW64/BUNDLED-PACKAGES.txt`
 
 The Windows package keeps the Qt MinGW runtime names intact for Qt and WebFrameBridge. To avoid a same-process DLL name collision with the MSYS2 MinGW runtime required by the bundled FFmpeg/libmpv dependency set, `scripts/package-public-release-windows.ps1` creates private aliased copies of the MSYS2 MinGW runtime DLLs and rewrites only the bundled FFmpeg/libmpv-side import names to those private names. The rewrite is recorded in `package-verification.json` under `private_mingw_runtime` and `private_mingw_runtime_imports`.
 
