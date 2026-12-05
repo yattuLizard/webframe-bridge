@@ -12,6 +12,18 @@ WebFrameBridgeは、URL動画をQt 6 GUIで読み込み、libmpv render APIで�
 - JSON設定保存とファイルログ
 - NDI/Spout2 SDKなしでもビルドできるスタブ構成
 
+## ダウンロード
+
+Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases) から入手できます。
+
+| ファイル | 内容 |
+| --- | --- |
+| `WebFrameBridge-v<version>-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
+| `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
+| `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録 |
+
+YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。
+
 ## すぐ試す
 
 公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
