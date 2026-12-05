@@ -1073,19 +1073,16 @@ function Test-NoForbiddenReleaseStrings {
         [string[]]$SkipExtensions = @()
     )
 
-    # Binaries may embed the LGPL runtime build prefix, which lives inside the
-    # repository, so only the user profile and the extra strings are checked there.
-    # Text files must not contain any local repository path either.
-    $binaryForbidden = Get-ForbiddenReleaseStrings
-    $textForbidden = Get-ForbiddenReleaseStrings -IncludeRepositoryPaths
-    $binaryExtensions = @(".exe", ".dll", ".pdf", ".qm", ".zip", ".gz", ".zst", ".xz", ".bz2")
+    # No release file may contain the user profile, the repository location or the
+    # extra strings. The LGPL runtimes are built with a neutral prefix, so this also
+    # holds for the shipped binaries.
+    $forbiddenStrings = Get-ForbiddenReleaseStrings -IncludeRepositoryPaths
 
     foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -File) {
         $extension = $file.Extension.ToLowerInvariant()
         if ($extension -in $SkipExtensions) {
             continue
         }
-        $forbiddenStrings = if ($extension -in $binaryExtensions) { $binaryForbidden } else { $textForbidden }
         $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
         $texts = @(
             [System.Text.Encoding]::ASCII.GetString($bytes),

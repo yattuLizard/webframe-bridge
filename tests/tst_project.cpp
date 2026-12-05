@@ -488,6 +488,10 @@ private slots:
         QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("Test-PathWithinRoot")));
         QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("-Dlua=disabled")));
         QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("workRootFull.StartsWith")));
+        // libmpv embeds its meson options; a neutral prefix keeps local paths out of the DLL.
+        QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("--prefix=/ \"${MPV_MESON_OPTIONS[@]}\"")));
+        QVERIFY(runtimeBuildScriptText.contains(QStringLiteral("--destdir \"$PREFIX\"")));
+        QVERIFY(!runtimeBuildScriptText.contains(QStringLiteral("--prefix=\"$PREFIX\"")));
 
         const QString mpvRenderWidgetPath = QStringLiteral(FRAMEBRIDGE_SOURCE_DIR)
             + QStringLiteral("/src/MpvRenderWidget.cpp");

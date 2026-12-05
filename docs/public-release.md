@@ -3,9 +3,9 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.1.4`（ソース提供の拡充、リリース検査の強化）
+- 次回 Release: `v1.1.5`（libmpv にビルド環境のパスが入らないように再ビルド）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.1.4`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.1.5`）と書きます。
 
 ## Release の流れ
 
@@ -127,7 +127,7 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.1.4"
+$Version = "1.1.5"
 ```
 
 標準版と LGPL runtime source:

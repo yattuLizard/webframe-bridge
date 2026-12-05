@@ -291,9 +291,21 @@ printf '%q ' "${MPV_MESON_OPTIONS[@]}" > "$LOG/mpv-meson.args"
 printf '\n' >> "$LOG/mpv-meson.args"
 
 rm -rf "$BUILD/mpv"
-meson setup "$BUILD/mpv" "$SRC/mpv" --prefix="$PREFIX" "${MPV_MESON_OPTIONS[@]}" 2>&1 | tee "$LOG/mpv-meson-setup.log"
+# libmpv embeds its meson options (including the prefix) in the binary, so build
+# with a neutral prefix of "/" and install into $PREFIX with --destdir, the same
+# way FFmpeg uses --prefix=/ and DESTDIR. MSYS2_ARG_CONV_EXCL stops MSYS2 from
+# rewriting "/" into the local MSYS2 installation path.
+MSYS2_ARG_CONV_EXCL='--prefix=' meson setup "$BUILD/mpv" "$SRC/mpv" --prefix=/ "${MPV_MESON_OPTIONS[@]}" 2>&1 | tee "$LOG/mpv-meson-setup.log"
 meson compile -C "$BUILD/mpv" 2>&1 | tee "$LOG/mpv-meson-compile.log"
-meson install -C "$BUILD/mpv" 2>&1 | tee "$LOG/mpv-meson-install.log"
+meson install -C "$BUILD/mpv" --destdir "$PREFIX" 2>&1 | tee "$LOG/mpv-meson-install.log"
+# The installed DLL still has debug information (with source paths); the package
+# script strips it. Check a stripped copy, which is what ships.
+strip -o "$BUILD/libmpv-2.stripped.dll" "$PREFIX/bin/libmpv-2.dll"
+if strings "$BUILD/libmpv-2.stripped.dll" | grep -F -i -e "$(cygpath -m "$WORK")" -e "$(cygpath -w "$WORK")" -e "$WORK" >/dev/null; then
+    echo "The stripped libmpv-2.dll still embeds the local build path." >&2
+    exit 1
+fi
+rm -f "$BUILD/libmpv-2.stripped.dll"
 git -C "$SRC/mpv" diff > "$SOURCE_OFFER/mpv-changes.diff"
 
 test -f "$PREFIX/bin/libmpv-2.dll"
