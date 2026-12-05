@@ -122,6 +122,16 @@ YouTube URLは、mpvのytdl hookから `yt-dlp` または `youtube-dl` を使っ
 - 対象URLがログイン、年齢確認、地域制限、メンバー限定などCookieや認証を要求していないか
 - 必要に応じて `FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS` でCookieを使わない範囲のextractor設定を渡せるか
 
+### yt-dlpの更新
+
+YouTube側の仕様変更により、古い `yt-dlp` では急に再生できなくなることがあります（ログに `HTTP error 403 Forbidden` が出るなど）。メニューの `Tools` → `Check yt-dlp Updates...` から更新できます。
+
+- ダイアログを開くと、アプリが使用している `yt-dlp` のパス、インストール済みバージョン、GitHub上の最新バージョンを表示します
+- `Update yt-dlp` は `yt-dlp -U`（yt-dlp自身の更新機能。公式リリースを取得してチェックサムを検証します）を実行し、完了後にバージョンを再確認します
+- `yt-dlp.exe` のあるフォルダに書き込み権限が必要です。`Program Files` など書き込めない場所に置いている場合は、書き込めるフォルダへ移すか手動で差し替えてください
+- 自己更新は `yt-dlp` のみ対応です。`youtube-dl` やpip / パッケージマネージャーで入れた `yt-dlp` は、それぞれの方法で更新してください
+- 更新後の `yt-dlp` は、次に読み込むURLから使用されます
+
 ## 複数起動と出力名
 
 WebFrameBridgeはシングルインスタンス制御を入れていません。複数のアプリプロセスを同時に起動できます。

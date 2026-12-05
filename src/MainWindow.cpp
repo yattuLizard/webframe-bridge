@@ -1,6 +1,7 @@
 #include "framebridge/MainWindow.h"
 
 #include "framebridge/LicenseDialog.h"
+#include "framebridge/YtDlpUpdateDialog.h"
 #include "framebridge/Logger.h"
 
 #include <QAbstractItemView>
@@ -430,10 +431,20 @@ void MainWindow::showLicenses()
     dialog.exec();
 }
 
+void MainWindow::showYtDlpUpdate()
+{
+    YtDlpUpdateDialog dialog(this);
+    dialog.exec();
+}
+
 void MainWindow::buildUi()
 {
     setWindowTitle(QStringLiteral("WebFrameBridge"));
     resize(1120, 720);
+
+    QMenu* toolsMenu = menuBar()->addMenu(QStringLiteral("&Tools"));
+    QAction* ytDlpUpdateAction = toolsMenu->addAction(QStringLiteral("Check yt-dlp Updates..."));
+    connect(ytDlpUpdateAction, &QAction::triggered, this, &MainWindow::showYtDlpUpdate);
 
     QMenu* helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
     QAction* licensesAction = helpMenu->addAction(QStringLiteral("Licenses..."));

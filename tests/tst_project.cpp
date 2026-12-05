@@ -6,6 +6,7 @@
 #include "framebridge/OutputManager.h"
 #include "framebridge/AudioVideoSynchronizer.h"
 #include "framebridge/YoutubeResolverOptions.h"
+#include "framebridge/YtDlpUpdater.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -282,6 +283,28 @@ private slots:
         } else {
             qputenv("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS", previous);
         }
+    }
+
+    void ytDlpUpdaterParsesAndComparesVersions()
+    {
+        QCOMPARE(YtDlpUpdater::parseVersionOutput(QStringLiteral("2026.11.23\r\n")), QStringLiteral("2026.11.23"));
+        QCOMPARE(YtDlpUpdater::parseVersionOutput(QStringLiteral("stable@2026.06.09 from yt-dlp/yt-dlp")), QStringLiteral("2026.06.09"));
+        QCOMPARE(YtDlpUpdater::parseVersionOutput(QStringLiteral("2026.11.23.123456")), QStringLiteral("2026.11.23.123456"));
+        QVERIFY(YtDlpUpdater::parseVersionOutput(QStringLiteral("not a version")).isEmpty());
+
+        QCOMPARE(YtDlpUpdater::parseLatestReleaseTag(QByteArrayLiteral(R"({"tag_name":"2026.11.23","name":"yt-dlp 2026.11.23"})")),
+                 QStringLiteral("2026.11.23"));
+        QVERIFY(YtDlpUpdater::parseLatestReleaseTag(QByteArrayLiteral("{}")).isEmpty());
+        QVERIFY(YtDlpUpdater::parseLatestReleaseTag(QByteArrayLiteral("not json")).isEmpty());
+
+        QVERIFY(YtDlpUpdater::compareVersions(QStringLiteral("2026.06.09"), QStringLiteral("2026.11.23")) < 0);
+        QVERIFY(YtDlpUpdater::compareVersions(QStringLiteral("2026.11.23"), QStringLiteral("2026.11.23")) == 0);
+        QVERIFY(YtDlpUpdater::compareVersions(QStringLiteral("2026.11.23.1"), QStringLiteral("2026.11.23")) > 0);
+        QVERIFY(YtDlpUpdater::compareVersions(QStringLiteral("2027.01.02"), QStringLiteral("2026.12.31")) > 0);
+
+        QVERIFY(YtDlpUpdater::isYtDlpExecutable(QStringLiteral("C:/app/yt-dlp/yt-dlp.exe")));
+        QVERIFY(YtDlpUpdater::isYtDlpExecutable(QStringLiteral("/usr/bin/yt-dlp")));
+        QVERIFY(!YtDlpUpdater::isYtDlpExecutable(QStringLiteral("C:/tools/youtube-dl.exe")));
     }
 
     void licenseResourcesAreEmbedded()

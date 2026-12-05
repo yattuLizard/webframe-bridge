@@ -60,6 +60,7 @@ private slots:
     void showOutputStatus(const QString& message);
     void showOutputWarning(const QString& message);
     void showLicenses();
+    void showYtDlpUpdate();
 
 private:
     void buildUi();

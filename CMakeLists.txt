@@ -24,10 +24,10 @@ option(FRAMEBRIDGE_BUILD_TESTS "Build Qt Test based unit tests" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-find_package(Qt6 6.5 QUIET COMPONENTS Core Gui Widgets Multimedia OpenGL OpenGLWidgets)
+find_package(Qt6 6.5 QUIET COMPONENTS Core Gui Widgets Multimedia Network OpenGL OpenGLWidgets)
 if(NOT Qt6_FOUND)
     message(FATAL_ERROR
-        "Qt 6.5 or newer with Core, Gui, Widgets, Multimedia, OpenGL, and OpenGLWidgets is required. "
+        "Qt 6.5 or newer with Core, Gui, Widgets, Multimedia, Network, OpenGL, and OpenGLWidgets is required. "
         "Install Qt 6 and set CMAKE_PREFIX_PATH to the Qt installation, for example "
         "-DCMAKE_PREFIX_PATH=C:/Qt/6.7.3/msvc2019_64.")
 endif()
@@ -73,6 +73,8 @@ set(FRAMEBRIDGE_HEADERS
     include/framebridge/UnsupportedSpoutOutput.h
     include/framebridge/VideoPreviewWidget.h
     include/framebridge/YoutubeResolverOptions.h
+    include/framebridge/YtDlpUpdateDialog.h
+    include/framebridge/YtDlpUpdater.h
 )
 
 set(FRAMEBRIDGE_SOURCES
@@ -98,6 +100,8 @@ set(FRAMEBRIDGE_SOURCES
     src/UnsupportedSpoutOutput.cpp
     src/VideoPreviewWidget.cpp
     src/YoutubeResolverOptions.cpp
+    src/YtDlpUpdateDialog.cpp
+    src/YtDlpUpdater.cpp
 )
 
 if(FRAMEBRIDGE_WITH_NDI)
@@ -126,6 +130,7 @@ target_link_libraries(framebridge_core
         Qt6::Core
         Qt6::Gui
         Qt6::Multimedia
+        Qt6::Network
         Qt6::OpenGL
         Qt6::Widgets
         Qt6::OpenGLWidgets
