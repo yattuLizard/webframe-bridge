@@ -1,5 +1,7 @@
 #include "framebridge/NdiOutput.h"
 
+#include "framebridge/NdiRuntimeLocator.h"
+
 #ifndef NDILIB_CPP_DEFAULT_CONSTRUCTORS
 #define NDILIB_CPP_DEFAULT_CONSTRUCTORS 0
 #endif
@@ -16,78 +18,6 @@
 namespace framebridge {
 
 namespace {
-
-QStringList ndiLibraryNames()
-{
-    return {
-#if defined(Q_OS_WIN)
-        QStringLiteral("Processing.NDI.Lib.x64.dll"),
-        QStringLiteral("Processing.NDI.Lib.x86.dll"),
-#elif defined(Q_OS_MACOS)
-        QStringLiteral("libndi.dylib"),
-#else
-        QStringLiteral("libndi.so.6"),
-        QStringLiteral("libndi.so"),
-#endif
-    };
-}
-
-void appendAbsoluteLibrary(QStringList& candidates, const QString& path)
-{
-    if (path.trimmed().isEmpty()) {
-        return;
-    }
-
-    const QFileInfo fileInfo(path);
-    if (fileInfo.isAbsolute() && fileInfo.exists() && fileInfo.isFile()) {
-        candidates.append(QDir::toNativeSeparators(fileInfo.absoluteFilePath()));
-    }
-}
-
-void appendLibraryDirectory(QStringList& candidates, const QString& directoryPath)
-{
-    if (directoryPath.trimmed().isEmpty()) {
-        return;
-    }
-
-    const QDir directory(directoryPath);
-    if (!directory.isAbsolute()) {
-        return;
-    }
-
-    for (const QString& libraryName : ndiLibraryNames()) {
-        appendAbsoluteLibrary(candidates, directory.filePath(libraryName));
-    }
-}
-
-QStringList ndiLibraryCandidates()
-{
-    QStringList candidates;
-    appendAbsoluteLibrary(candidates, qEnvironmentVariable("FRAMEBRIDGE_NDI_RUNTIME"));
-    appendLibraryDirectory(candidates, QCoreApplication::applicationDirPath());
-    appendLibraryDirectory(candidates, qEnvironmentVariable("FRAMEBRIDGE_NDI_ROOT"));
-    appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_ROOT"));
-    appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_SDK_DIR"));
-    appendLibraryDirectory(candidates, qEnvironmentVariable("NDI_SDK"));
-
-    const QStringList roots = {
-        qEnvironmentVariable("FRAMEBRIDGE_NDI_ROOT"),
-        qEnvironmentVariable("NDI_ROOT"),
-        qEnvironmentVariable("NDI_SDK_DIR"),
-        qEnvironmentVariable("NDI_SDK"),
-    };
-    for (const QString& root : roots) {
-        appendLibraryDirectory(candidates, QDir(root).filePath(QStringLiteral("Bin/x64")));
-        appendLibraryDirectory(candidates, QDir(root).filePath(QStringLiteral("Bin/x86")));
-        appendLibraryDirectory(candidates, QDir(root).filePath(QStringLiteral("Redist")));
-    }
-
-    candidates.append(QStringLiteral("Processing.NDI.Lib.x64"));
-    candidates.append(QStringLiteral("Processing.NDI.Lib.x86"));
-    candidates.append(QStringLiteral("ndi"));
-    candidates.removeDuplicates();
-    return candidates;
-}
 
 void frameRateRatio(double fps, int* numerator, int* denominator)
 {
@@ -271,16 +201,20 @@ bool NdiOutput::loadLibrary()
         return true;
     }
 
-    const QStringList candidates = ndiLibraryCandidates();
+    const QStringList candidates = ndiRuntimeLoadOrder();
     for (const QString& candidate : candidates) {
         m_library.setFileName(candidate);
         if (m_library.load()) {
-            emit statusChanged(QStringLiteral("Loaded NDI runtime: %1").arg(candidate));
+            const QString version = ndiRuntimeFileVersion(m_library.fileName());
+            emit statusChanged(version.isEmpty()
+                ? QStringLiteral("Loaded NDI runtime: %1").arg(candidate)
+                : QStringLiteral("Loaded NDI runtime %1: %2").arg(version, candidate));
             return true;
         }
     }
 
-    emit warningRaised(QStringLiteral("Failed to load NDI runtime. Tried: %1").arg(candidates.join(QStringLiteral(", "))));
+    emit warningRaised(QStringLiteral("Failed to load NDI runtime. Install the NDI Runtime from %1 or use the NDI-enabled package. Tried: %2")
+                           .arg(ndiRuntimeDownloadUrl(), candidates.join(QStringLiteral(", "))));
     return false;
 }
 

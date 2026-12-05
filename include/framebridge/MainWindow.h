@@ -61,6 +61,7 @@ private slots:
     void showOutputWarning(const QString& message);
     void showLicenses();
     void showYtDlpUpdate();
+    void showNdiRuntime();
 
 private:
     void buildUi();

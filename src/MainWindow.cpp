@@ -1,6 +1,7 @@
 #include "framebridge/MainWindow.h"
 
 #include "framebridge/LicenseDialog.h"
+#include "framebridge/NdiRuntimeDialog.h"
 #include "framebridge/YtDlpUpdateDialog.h"
 #include "framebridge/Logger.h"
 
@@ -437,6 +438,12 @@ void MainWindow::showYtDlpUpdate()
     dialog.exec();
 }
 
+void MainWindow::showNdiRuntime()
+{
+    NdiRuntimeDialog dialog(this);
+    dialog.exec();
+}
+
 void MainWindow::buildUi()
 {
     setWindowTitle(QStringLiteral("WebFrameBridge"));
@@ -445,6 +452,8 @@ void MainWindow::buildUi()
     QMenu* toolsMenu = menuBar()->addMenu(QStringLiteral("&Tools"));
     QAction* ytDlpUpdateAction = toolsMenu->addAction(QStringLiteral("Check yt-dlp Updates..."));
     connect(ytDlpUpdateAction, &QAction::triggered, this, &MainWindow::showYtDlpUpdate);
+    QAction* ndiRuntimeAction = toolsMenu->addAction(QStringLiteral("NDI Runtime..."));
+    connect(ndiRuntimeAction, &QAction::triggered, this, &MainWindow::showNdiRuntime);
 
     QMenu* helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
     QAction* licensesAction = helpMenu->addAction(QStringLiteral("Licenses..."));

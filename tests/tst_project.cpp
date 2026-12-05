@@ -3,6 +3,7 @@
 #include "framebridge/FfmpegPlaybackController.h"
 #include "framebridge/LicenseDialog.h"
 #include "framebridge/LocalAudioOutput.h"
+#include "framebridge/NdiRuntimeLocator.h"
 #include "framebridge/OutputManager.h"
 #include "framebridge/AudioVideoSynchronizer.h"
 #include "framebridge/YoutubeResolverOptions.h"
@@ -305,6 +306,68 @@ private slots:
         QVERIFY(YtDlpUpdater::isYtDlpExecutable(QStringLiteral("C:/app/yt-dlp/yt-dlp.exe")));
         QVERIFY(YtDlpUpdater::isYtDlpExecutable(QStringLiteral("/usr/bin/yt-dlp")));
         QVERIFY(!YtDlpUpdater::isYtDlpExecutable(QStringLiteral("C:/tools/youtube-dl.exe")));
+    }
+
+    void ndiRuntimeLocatorFindsInstalledRuntimeAndPrefersNewest()
+    {
+        // The NDI Runtime installer exposes its folder only through NDI_RUNTIME_DIR_V6.
+        QTemporaryDir runtimeDir;
+        QVERIFY(runtimeDir.isValid());
+#if defined(Q_OS_WIN)
+        const QString libraryName = QStringLiteral("Processing.NDI.Lib.x64.dll");
+#elif defined(Q_OS_MACOS)
+        const QString libraryName = QStringLiteral("libndi.dylib");
+#else
+        const QString libraryName = QStringLiteral("libndi.so.6");
+#endif
+        QFile library(runtimeDir.filePath(libraryName));
+        QVERIFY(library.open(QIODevice::WriteOnly));
+        library.write("placeholder");
+        library.close();
+
+        const QByteArray previous = qgetenv("NDI_RUNTIME_DIR_V6");
+        qputenv("NDI_RUNTIME_DIR_V6", QDir::toNativeSeparators(runtimeDir.path()).toLocal8Bit());
+
+        const QList<NdiRuntimeCandidate> runtimes = findNdiRuntimes();
+        bool foundInstalled = false;
+        for (const NdiRuntimeCandidate& runtime : runtimes) {
+            if (QFileInfo(runtime.path) == QFileInfo(library.fileName())) {
+                foundInstalled = true;
+                QCOMPARE(runtime.source, QStringLiteral("Installed NDI Runtime"));
+            }
+        }
+        QVERIFY(foundInstalled);
+        QVERIFY(ndiRuntimeLoadOrder().contains(QDir::toNativeSeparators(QFileInfo(library.fileName()).absoluteFilePath())));
+
+        if (previous.isNull()) {
+            qunsetenv("NDI_RUNTIME_DIR_V6");
+        } else {
+            qputenv("NDI_RUNTIME_DIR_V6", previous);
+        }
+
+        QVERIFY(compareNdiRuntimeVersions(QStringLiteral("6.4.0.0"), QStringLiteral("6.3.2.0")) > 0);
+        QVERIFY(compareNdiRuntimeVersions(QStringLiteral("6.3.2.0"), QStringLiteral("6.3.2.0")) == 0);
+        QVERIFY(compareNdiRuntimeVersions(QString(), QStringLiteral("6.3.2.0")) < 0);
+
+        NdiRuntimeCandidate bundled;
+        bundled.path = QStringLiteral("C:/app/Processing.NDI.Lib.x64.dll");
+        bundled.version = QStringLiteral("6.3.2.0");
+        NdiRuntimeCandidate installed;
+        installed.path = QStringLiteral("C:/NDI/Processing.NDI.Lib.x64.dll");
+        installed.version = QStringLiteral("6.4.0.0");
+        NdiRuntimeCandidate overridden;
+        overridden.path = QStringLiteral("C:/override/Processing.NDI.Lib.x64.dll");
+        overridden.version = QStringLiteral("6.0.0.0");
+        overridden.explicitOverride = true;
+
+        const QStringList newestFirst = ndiRuntimeLoadOrder({ bundled, installed });
+        QCOMPARE(newestFirst.value(0), installed.path);
+        QCOMPARE(newestFirst.value(1), bundled.path);
+
+        const QStringList overrideFirst = ndiRuntimeLoadOrder({ bundled, installed, overridden });
+        QCOMPARE(overrideFirst.value(0), overridden.path);
+
+        QVERIFY(ndiRuntimeDownloadUrl().startsWith(QStringLiteral("http://ndi.link/NDIRedistV6")));
     }
 
     void licenseResourcesAreEmbedded()

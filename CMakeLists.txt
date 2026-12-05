@@ -5,7 +5,7 @@ if(POLICY CMP0144)
 endif()
 
 project(WebFrameBridge
-    VERSION 1.1.1
+    VERSION 1.1.2
     DESCRIPTION "URL video player that bridges playback to NDI and Spout2 outputs"
     LANGUAGES CXX
 )
@@ -65,6 +65,8 @@ set(FRAMEBRIDGE_HEADERS
     include/framebridge/MainWindow.h
     include/framebridge/MpvPlayer.h
     include/framebridge/MpvRenderWidget.h
+    include/framebridge/NdiRuntimeDialog.h
+    include/framebridge/NdiRuntimeLocator.h
     include/framebridge/OutputManager.h
     include/framebridge/OutputTypes.h
     include/framebridge/PreviewOutput.h
@@ -92,6 +94,8 @@ set(FRAMEBRIDGE_SOURCES
     src/MainWindow.cpp
     src/MpvPlayer.cpp
     src/MpvRenderWidget.cpp
+    src/NdiRuntimeDialog.cpp
+    src/NdiRuntimeLocator.cpp
     src/OutputManager.cpp
     src/OutputTypes.cpp
     src/PreviewOutput.cpp
@@ -140,6 +144,11 @@ target_compile_definitions(framebridge_core
     PUBLIC
         FRAMEBRIDGE_VERSION="${PROJECT_VERSION}"
 )
+
+if(WIN32)
+    # GetFileVersionInfo for reading the NDI runtime version.
+    target_link_libraries(framebridge_core PRIVATE version)
+endif()
 
 if(FRAMEBRIDGE_WITH_NDI)
     target_compile_definitions(framebridge_core PUBLIC FRAMEBRIDGE_WITH_NDI=1)

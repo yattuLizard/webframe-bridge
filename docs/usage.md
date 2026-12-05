@@ -56,6 +56,17 @@ Linux/macOSでSpout2を選んだ場合、アプリは警告を出し、クラッ
 
 ネットワーク越しではなく同一PC内で受信していても、OBS側のバッファ設定によって遅延が増えることがあります。遅延が大きい場合は、OBS側のNDI Source設定で低遅延系の設定やバッファ無効化を試してください。
 
+#### NDI runtime
+
+NDI出力にはNDI runtimeが必要です。標準版ZIPにはNDI runtimeが入っていないので、NDI公式のNDI Runtime（またはNDI Tools）をインストールしてください。WebFrameBridgeは、NDI Runtimeのインストーラーが設定する環境変数 `NDI_RUNTIME_DIR_V6` からインストール先を見つけます。
+
+メニューの `Tools` → `NDI Runtime...` で、見つかったNDI runtimeのバージョンと場所、実際に使うruntimeを確認できます。
+
+- アプリ同梱のruntimeとインストール済みのruntimeが両方ある場合は、バージョンが新しいほうを使います
+- `Download NDI Runtime...` を押すと、NDI公式のNDI Runtimeインストーラーの配布ページ（`http://ndi.link/NDIRedistV6`）をブラウザで開きます。インストール時にNDIのライセンスへの同意が必要です
+- NDI runtimeをインストールまたは更新したあとは、WebFrameBridgeを再起動してください
+- 環境変数 `FRAMEBRIDGE_NDI_RUNTIME` にDLLの絶対パスを指定すると、バージョンに関係なくそのruntimeを使います
+
 ### Spout2
 
 1. Windowsで `build-real\WebFrameBridge.exe` を起動します。
@@ -166,7 +177,7 @@ windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 - `Output` が `Preview` になっていないか確認します。
 - `Name` が自動採番されていないか、アプリ下部の出力ステータスを確認します。
 - OBS側でソース一覧を再選択、またはOBSを再起動します。
-- NDI runtime、OBS NDI plugin、Spout2 pluginが導入済みか確認します。
+- NDI runtime、OBS NDI plugin、Spout2 pluginが導入済みか確認します。NDI runtimeは `Tools` → `NDI Runtime...` で確認できます。
 - Spout2はWindowsのみです。
 - ログにNDI/Spout2 sender開始や警告が出ていないか確認します。
 

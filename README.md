@@ -22,6 +22,8 @@ Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases
 | `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
 | `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録 |
 
+NDI runtimeのバージョンと場所は、アプリの `Tools` > `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
+
 YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
 
 ## 利用上の注意
