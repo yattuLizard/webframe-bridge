@@ -5,7 +5,7 @@ This document is distributed with WebFrameBridge public releases to identify cor
 ## WebFrameBridge
 
 - License: Apache-2.0
-- Source: <https://github.com/yattuLizard/WebFrameBridge>
+- Source: <https://github.com/yattuLizard/webframe-bridge>
 - Local license text: `licenses/Apache-2.0.txt`
 
 ## Qt 6.8.3

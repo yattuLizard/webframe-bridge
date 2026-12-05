@@ -7,7 +7,7 @@ This notice is intended to be distributed with public WebFrameBridge source and 
 WebFrameBridge source code is licensed under the Apache License 2.0.
 
 - License text: `LICENSE` and `licenses/Apache-2.0.txt`
-- Source code: <https://github.com/yattuLizard/WebFrameBridge>
+- Source code: <https://github.com/yattuLizard/webframe-bridge>
 
 ## Standard public binary package
 
