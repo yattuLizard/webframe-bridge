@@ -41,10 +41,16 @@ If a release package uses a GPL libmpv build instead of an LGPL-compatible build
 
 ## yt-dlp
 
-- Standard package use: optional executable for YouTube URL resolution
-- License: Unlicense
-- Source: <https://github.com/yt-dlp/yt-dlp>
-- Local license text: `licenses/Unlicense.txt`
+- Standard package use: `app/yt-dlp/yt-dlp.exe`, the official Windows executable, run as a separate process for YouTube URL resolution
+- License of the bundled executable: GPL-3.0-or-later. The yt-dlp source code itself is released under the Unlicense, but the official Windows executable is built with PyInstaller and contains GPLv3-or-later code, so the combined executable is distributed under GPL-3.0-or-later.
+- Corresponding source: the runtime source ZIP published beside each binary release contains `yt-dlp/yt-dlp-<version>.tar.gz`, the official source tarball for the exact yt-dlp version that the package bundles, and `yt-dlp/THIRD_PARTY_LICENSES.txt`. The bundled version and SHA-256 hashes are recorded in `package-verification.json` under `yt_dlp`.
+- Upstream source: <https://github.com/yt-dlp/yt-dlp>
+- Third-party components inside `yt-dlp.exe`: listed with their licenses and project URLs in `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`. Their source code is available from those projects.
+- Local license texts: `licenses/GPL-3.0.txt`, `licenses/Unlicense.txt`, `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`
+
+If you cannot obtain the corresponding source for the bundled `yt-dlp.exe` from the locations above, open an issue at <https://github.com/yattuLizard/webframe-bridge/issues> and the source will be provided. This offer is valid for at least three years after the last distribution of the binary release.
+
+The application's `Tools` > `Check yt-dlp Updates...` menu runs yt-dlp's own updater, which replaces `yt-dlp.exe` with a newer official release downloaded from the yt-dlp project. The license and source information for that newer executable is published by the yt-dlp project with that release.
 
 ## Spout2
 
@@ -65,9 +71,14 @@ The Windows package keeps the Qt MinGW runtime names intact for Qt and WebFrameB
 
 The Windows package script recursively copies DLL dependencies needed by `app/mpv/libmpv-2.dll` and `app/ffmpeg/ffmpeg.exe` from the audited MSYS2 MinGW64 environment. Exact file names, source paths, and SHA-256 hashes are recorded in `package-verification.json`.
 
-The package also includes the MSYS2 MinGW64 license directories under `licenses/MSYS2-MinGW64/`. For source code and package metadata for these dependencies, use the MSYS2 package database and upstream project links corresponding to the package names in that directory.
+The package also includes the MSYS2 MinGW64 license directories under `licenses/MSYS2-MinGW64/`.
+
+`licenses/MSYS2-MinGW64/BUNDLED-PACKAGES.txt` lists, for every bundled MSYS2 DLL, the exact MSYS2 package name, version, license, project URL, and source package URL. `package-verification.json` records the same package and version for each copied file.
+
+The runtime source ZIP contains the exact MSYS2 source packages (`msys2-sources/*.src.tar.zst`) of every bundled dependency whose license includes LGPL or GPL terms, such as glib2, fribidi, gettext, libiconv, graphite2, and libplacebo. The GCC runtime DLLs (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`) are covered by the GCC Runtime Library Exception; their source package is listed in `BUNDLED-PACKAGES.txt` and is available from MSYS2. Sources of the permissively licensed dependencies are available from the source package URLs in that list.
 
 MSYS2 package database: <https://packages.msys2.org/>
+MSYS2 source packages: <https://repo.msys2.org/mingw/sources/>
 
 ## NDI runtime
 
@@ -84,7 +95,8 @@ the applicable NDI license material from the SDK/runtime at:
 
 The bundled NDI runtime is proprietary technology from Vizrt NDI AB. It is not
 part of this source offer and is not licensed under the WebFrameBridge
-Apache-2.0 license. WebFrameBridge does not bundle NDI Tools.
+Apache-2.0 license. WebFrameBridge does not bundle NDI Tools. The terms that
+apply to the NDI components are listed in `licenses/NDI-Runtime-Notice.txt`.
 
 NDI SDK information: <https://ndi.video/for-developers/ndi-sdk/>
 
@@ -101,5 +113,7 @@ Each binary release must publish a matching source ZIP beside the binary ZIP. Th
 - `ffmpeg-changes.diff` and `mpv-changes.diff`
 - configure/Meson logs and options
 - `runtime-manifest.json`
+- `yt-dlp/yt-dlp-<version>.tar.gz` and `yt-dlp/THIRD_PARTY_LICENSES.txt` for the bundled `yt-dlp.exe`
+- `msys2-sources/` with `BUNDLED-PACKAGES.txt` and the MSYS2 source packages of the LGPL/GPL-licensed runtime dependencies
 
 If a release bundles a GPL-enabled FFmpeg executable, that release is not the standard public package and must be distributed with GPL-compliant source and license materials.

@@ -3,14 +3,14 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.1.0`（yt-dlp の更新確認・自己更新機能を追加）
+- 次回 Release: `v1.1.1`（yt-dlp・MSYS2・NDI のライセンス対応）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.1.0`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.1.1`）と書きます。
 
 ## Release の流れ
 
 1. `CMakeLists.txt` の `project(... VERSION <version>)` を更新する
-2. 同梱する `yt-dlp.exe` を最新版にする（[yt-dlp](#yt-dlp) 参照）
+2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する（[yt-dlp](#yt-dlp) 参照）
 3. `build-release` をビルドし、テストを通す（[Release 前チェック](#release-前チェック) 参照）
 4. 標準 ZIP、LGPL runtime source ZIP、必要なら NDI 同梱 ZIP を作る（[Package commands](#package-commands) 参照）
 5. ZIP の中身を確認する
@@ -30,6 +30,8 @@
    - NDI SDK/runtime の再配布条件を確認し、EULA 要求を README、アプリ内表示、third-party notice、同梱ライセンス文書でカバーした場合だけ作成・公開する
 3. `WebFrameBridge-v<version>-lgpl-runtime-source.zip`
    - FFmpeg / mpv の対応 source archive、diff、configure / Meson logs、`runtime-manifest.json` を含める
+   - 同梱 `yt-dlp.exe` と同じバージョンの yt-dlp ソース tarball と `THIRD_PARTY_LICENSES.txt` を含める
+   - LGPL / GPL の条項を含む MSYS2 依存パッケージのソースパッケージ（`msys2-sources/`）を含める
 
 NDI の再配布条件を確認できない場合、Release には標準 ZIP と LGPL runtime source ZIP だけを含めます。
 
@@ -86,15 +88,32 @@ Package script は次を検査します。
 
 MSYS2 MinGW64 DLL を同梱した場合は、対応する license directory を `licenses/MSYS2-MinGW64/` に含め、`package-verification.json` にファイル名、コピー元種別、SHA-256、private runtime import 検査結果を記録します。
 
+Package script は MSYS2 の pacman データベースから、同梱した各 DLL のパッケージ名・バージョン・ライセンスを調べ、次を行います。
+
+- `licenses/MSYS2-MinGW64/BUNDLED-PACKAGES.txt` にパッケージ名、バージョン、ライセンス、ソースパッケージの URL を書く
+- `package-verification.json` の `msys2_packages` と、各依存 DLL の `msys2_package` / `msys2_version` に記録する
+- ライセンスに LGPL / GPL を含むパッケージ（GCC runtime を除く）のソースパッケージを `third_party_build\msys2-sources` にキャッシュし、source ZIP の `msys2-sources/` に入れる。キャッシュにない場合は `https://repo.msys2.org/mingw/sources/` から取得する
+
+GCC runtime（`libstdc++-6.dll`、`libgcc_s_seh-1.dll`）は GCC Runtime Library Exception の対象のため、ソースパッケージは同梱せず URL だけを記載します。
+
 LGPL runtime を作り直していない場合、source ZIP の中身は前回 Release と同じでかまいません。ただし asset は今回の `<version>` の名前で作り直します。
 
 ## yt-dlp
 
 YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生できなくなることがあります。Release ごとに最新の yt-dlp を同梱します。
 
+公式の Windows 版 `yt-dlp.exe` は PyInstaller でまとめられており、GPLv3 以降のコードを含むため、実行ファイル全体は **GPL-3.0-or-later** で配布されます（yt-dlp のソースコード自体は Unlicense）。そのため、同じバージョンのソース tarball と `THIRD_PARTY_LICENSES.txt` を一緒に配布します。WebFrameBridge は yt-dlp を別プロセスとして起動するだけなので、本体の Apache-2.0 には影響しません。
+
+```powershell
+.\scripts\fetch-yt-dlp-windows.ps1
+```
+
+`fetch-yt-dlp-windows.ps1` は最新の `yt-dlp.exe` を `.deps\yt-dlp\` に、同じバージョンの `yt-dlp.tar.gz` と `THIRD_PARTY_LICENSES.txt` を `.deps\yt-dlp\source\<yt-dlp version>\` に保存し、公式の `SHA2-256SUMS` と照合します。`.deps\yt-dlp\yt-dlp.exe -U` で更新した場合は、`-Version <yt-dlp version> -SourceOnly` を付けて実行し、ソースとライセンス一覧だけを取得します。Package script は同梱する `yt-dlp.exe` のバージョンのソースが見つからない場合は失敗します。
+
+
 - Package script は `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を使う。ただし環境変数 `FRAMEBRIDGE_YTDLP` が設定されている場合はそちらが優先されるので、Release 作業では未設定にしておく。`-YtDlpPath` を指定する場合は絶対パスで書く
-- 事前に `.deps\yt-dlp\yt-dlp.exe --version` を実行し、yt-dlp の最新 Release と一致することを確認する。古い場合は `.deps\yt-dlp\yt-dlp.exe -U` で更新する
-- `package-verification.json` には yt-dlp の SHA-256 だけが記録されるため、同梱した yt-dlp のバージョンは Release note に書く
+- 事前に `.deps\yt-dlp\yt-dlp.exe --version` を実行し、yt-dlp の最新 Release と一致することを確認する
+- `package-verification.json` の `yt_dlp` に、同梱した yt-dlp のバージョン、ライセンス、ソース tarball とライセンス一覧の SHA-256 が記録される。同梱した yt-dlp のバージョンは Release note にも書く
 - 利用者は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱 yt-dlp を更新できる
 
 ## Package commands
@@ -102,7 +121,7 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.1.0"
+$Version = "1.1.1"
 ```
 
 標準版と LGPL runtime source:
@@ -134,6 +153,10 @@ NDI 同梱版:
 NDI runtime は Vizrt NDI AB の独自ライセンス（NDI License Agreement）で提供されており、WebFrameBridge の Apache-2.0 では配布できません。そのため NDI 同梱版は標準版と別 ZIP にします。
 
 NDI 同梱 ZIP を配布する場合は、Release ごとに NDI SDK/runtime の最新の再配布条件を確認したうえで、次を満たします。
+
+NDI SDK のライセンスは、配布時点で入手できる**最新の NDI SDK** を使うことを求めています。Release の前に NDI の [Release Notes](https://docs.ndi.video/all/getting-started/release-notes) で最新版を確認し、手元の NDI SDK と NDI runtime が最新でなければ更新してから `build-release` をビルドし直します。同梱する `Processing.NDI.Lib.x64.dll` のバージョンは、エクスプローラーのプロパティなどで確認します。
+
+NDI SDK のライセンスは、NDI を使う製品を配布するときに、NDI 部分について改変・リバースエンジニアリングの禁止、保証と責任の否認、輸出規制の遵守、NDI の著作権表示などを含む条件で配布することも求めています。これらは `licenses/NDI-Runtime-Notice.txt` の「Terms that apply to the NDI components」に記載し、標準版と NDI 同梱版の両方に同梱しています。
 
 アプリ/文書側の条件:
 
@@ -167,6 +190,8 @@ ctest --test-dir build-release --output-on-failure
 ビルド前に次を確認します。
 
 - `CMakeLists.txt` の `VERSION` が今回の `<version>` になっている
+- `.deps\yt-dlp\source\<yt-dlp version>\` に同梱する yt-dlp と同じバージョンのソースとライセンス一覧がある
+- NDI 同梱版を出す場合、NDI SDK / runtime が最新である
 - `SOURCE_OFFER.md` と `THIRD_PARTY_NOTICES.md` のソース入手先が公開リポジトリを指している
 
 ZIP 作成後に次を確認します。
@@ -175,6 +200,8 @@ ZIP 作成後に次を確認します。
 - `runtime-manifest.json` が含まれる
 - `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/` が含まれる
 - `app/yt-dlp/yt-dlp.exe` が含まれ、`--version` が最新である
+- `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt` と `licenses/MSYS2-MinGW64/BUNDLED-PACKAGES.txt` が含まれる
+- source ZIP に `yt-dlp/yt-dlp-<yt-dlp version>.tar.gz` と `msys2-sources/` が含まれる
 - 標準 ZIP に NDI runtime DLL が入っていない
 - NDI 同梱 ZIP は NDI DLL、NDI ライセンス文書、`NDI-Runtime-Notice.txt` を含んでいる
 - NDI 同梱 ZIP の `package-verification.json` で `ndi_runtime.included` が `true` である
@@ -185,7 +212,7 @@ ZIP 作成後に次を確認します。
 ## Release note に書くこと
 
 - 前回 Release からの主な変更点
-- 同梱 yt-dlp のバージョン
+- 同梱 yt-dlp のバージョンと、同梱 `yt-dlp.exe` が GPL-3.0-or-later であること
 - 標準 ZIP は NDI runtime を含まないこと
 - NDI 同梱 ZIP は NDI License Agreement、`Processing.NDI.Lib.Licenses.txt`、`NDI-Runtime-Notice.txt` を含み、NDI DLL をアプリフォルダに配置していること
 - FFmpeg / libmpv は LGPL 構成の自前ビルドであること

@@ -321,12 +321,23 @@ private slots:
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("app/ffmpeg/ffmpeg.exe")));
         QVERIFY(thirdPartyNotices.contains(QStringLiteral("--disable-gpl")));
         QVERIFY(!thirdPartyNotices.contains(QStringLiteral("ライセンスメモ")));
+        // The official Windows yt-dlp.exe is PyInstaller-bundled and distributed under GPLv3+.
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("GPL-3.0-or-later")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("licenses/yt-dlp/THIRD_PARTY_LICENSES.txt")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("BUNDLED-PACKAGES.txt")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("NDI SDK headers")));
 
         const QString sourceOffer = LicenseDialog::sourceOfferText();
         QVERIFY(sourceOffer.contains(QStringLiteral("Source code")));
         QVERIFY(sourceOffer.contains(QStringLiteral("Qt 6.8.3")));
         QVERIFY(sourceOffer.contains(QStringLiteral("runtime-manifest.json")));
         QVERIFY(!sourceOffer.contains(QStringLiteral("繝")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("yt-dlp/yt-dlp-<version>.tar.gz")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("msys2-sources/")));
+
+        const QString ndiNotice = LicenseDialog::bundledLicenseText(QStringLiteral("NDI-Runtime-Notice.txt"));
+        QVERIFY(ndiNotice.contains(QStringLiteral("Terms that apply to the NDI components")));
+        QVERIFY(ndiNotice.contains(QStringLiteral("Copyright (C) 2023-2026 Vizrt NDI AB")));
 
         const QString lgpl3 = LicenseDialog::bundledLicenseText(QStringLiteral("LGPL-3.0.txt"));
         QVERIFY(lgpl3.contains(QStringLiteral("GNU LESSER GENERAL PUBLIC LICENSE")));
@@ -361,6 +372,10 @@ private slots:
         const QString packageScriptText = QString::fromUtf8(packageScript.readAll());
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-ImportedDllDependencies")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpRuntime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpLicenseMaterial")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2BundledPackages")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2SourcePackages")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("BUNDLED-PACKAGES.txt")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-Spout2Runtime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-NoForbiddenRuntimeDependencyNames")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Test-RuntimeArtifactHashes")));

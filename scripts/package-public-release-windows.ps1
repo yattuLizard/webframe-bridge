@@ -24,7 +24,9 @@ param(
     [string]$ObjdumpPath = "",
     [string[]]$RuntimeDependencyDirs = @(),
     [string]$YtDlpPath = "",
+    [string]$YtDlpSourceRoot = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\yt-dlp\source"),
     [switch]$SkipYtDlp,
+    [string]$Msys2SourceCacheDir = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\msys2-sources"),
     [string]$Spout2RuntimeDir = "",
     [string]$Spout2LibraryPath = "",
     [switch]$SkipSpout2Runtime
@@ -346,6 +348,22 @@ function Copy-YtDlpRuntime {
     }
 
     $resolved = Resolve-YtDlpPath
+    $version = (Invoke-NativeText -FilePath $resolved -Arguments @("--ignore-config", "--version")).Trim()
+    if ($version -notmatch '^\d{4}\.\d{1,2}\.\d{1,2}(\.\d+)?$') {
+        throw "Could not read the yt-dlp version from $resolved (got '$version')."
+    }
+
+    # The official Windows yt-dlp.exe is PyInstaller-bundled and contains GPLv3+ code,
+    # so its matching source tarball and third-party license list must ship with it.
+    $sourceDir = Join-Path (Resolve-FullPath $YtDlpSourceRoot) $version
+    $sourceTarball = Join-Path $sourceDir "yt-dlp.tar.gz"
+    $thirdPartyLicenses = Join-Path $sourceDir "THIRD_PARTY_LICENSES.txt"
+    foreach ($required in @($sourceTarball, $thirdPartyLicenses)) {
+        if (-not (Test-Path -LiteralPath $required)) {
+            throw "yt-dlp $version redistribution file was not found: $required. Run scripts/fetch-yt-dlp-windows.ps1 -Version $version -SourceOnly."
+        }
+    }
+
     $targetDir = Join-Path $DestinationAppDir "yt-dlp"
     New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
     $target = Join-Path $targetDir "yt-dlp.exe"
@@ -353,10 +371,195 @@ function Copy-YtDlpRuntime {
 
     return [ordered]@{
         included = $true
+        version = $version
+        license = "GPL-3.0-or-later (official PyInstaller-bundled yt-dlp.exe; yt-dlp source code itself is Unlicense)"
         source = $resolved
         path = "app/yt-dlp/yt-dlp.exe"
         sha256 = Get-FileSha256 $target
+        third_party_licenses = [ordered]@{
+            source = $thirdPartyLicenses
+            path = "licenses/yt-dlp/THIRD_PARTY_LICENSES.txt"
+            sha256 = Get-FileSha256 $thirdPartyLicenses
+        }
+        source_tarball = [ordered]@{
+            source = $sourceTarball
+            path = "yt-dlp/yt-dlp-$version.tar.gz (in the LGPL/GPL runtime source ZIP)"
+            sha256 = Get-FileSha256 $sourceTarball
+        }
     }
+}
+
+function Copy-YtDlpLicenseMaterial {
+    param(
+        [Parameter(Mandatory = $true)]$YtDlpInfo,
+        [Parameter(Mandatory = $true)][string]$DestinationLicenseRoot
+    )
+
+    if (-not $YtDlpInfo.included) {
+        return
+    }
+    $destination = Join-Path $DestinationLicenseRoot "yt-dlp"
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    Copy-Item -LiteralPath $YtDlpInfo.third_party_licenses.source -Destination (Join-Path $destination "THIRD_PARTY_LICENSES.txt") -Force
+}
+
+function Get-Msys2RootForDependencies {
+    param([Parameter(Mandatory = $true)][string[]]$SearchDirs)
+
+    foreach ($dir in $SearchDirs) {
+        $candidate = Split-Path -Parent (Split-Path -Parent $dir)
+        if (Test-Path -LiteralPath (Join-Path $candidate "var\lib\pacman\local")) {
+            return (Resolve-FullPath $candidate)
+        }
+    }
+    throw "MSYS2 pacman database was not found beside the runtime dependency search paths."
+}
+
+function Get-Msys2PackageIndex {
+    param([Parameter(Mandatory = $true)][string]$Msys2Root)
+
+    $owners = @{}
+    $packages = @{}
+    $localDb = Join-Path $Msys2Root "var\lib\pacman\local"
+    foreach ($entry in Get-ChildItem -LiteralPath $localDb -Directory) {
+        $descPath = Join-Path $entry.FullName "desc"
+        if (-not (Test-Path -LiteralPath $descPath)) {
+            continue
+        }
+        $fields = @{}
+        $current = ""
+        foreach ($line in Get-Content -LiteralPath $descPath) {
+            if ($line -match '^%([A-Z0-9]+)%$') {
+                $current = $Matches[1]
+                $fields[$current] = New-Object System.Collections.Generic.List[string]
+            } elseif ($line.Length -gt 0 -and $current) {
+                $fields[$current].Add($line)
+            }
+        }
+        $first = {
+            param([string]$Key, [string]$Default = "")
+            if ($fields.ContainsKey($Key) -and $fields[$Key].Count -gt 0) { return $fields[$Key][0] }
+            return $Default
+        }
+        $name = & $first "NAME"
+        if ([string]::IsNullOrWhiteSpace($name)) {
+            continue
+        }
+        $packages[$name] = [ordered]@{
+            name = $name
+            version = (& $first "VERSION")
+            base = (& $first "BASE" $name)
+            license = $(if ($fields.ContainsKey("LICENSE")) { ($fields["LICENSE"] -join " / ") } else { "" })
+            url = (& $first "URL")
+        }
+        $filesPath = Join-Path $entry.FullName "files"
+        if (Test-Path -LiteralPath $filesPath) {
+            foreach ($line in Get-Content -LiteralPath $filesPath) {
+                if ($line -match '^mingw64/bin/([^/]+\.dll)$') {
+                    $owners[$Matches[1].ToLowerInvariant()] = $name
+                }
+            }
+        }
+    }
+    return [ordered]@{ owners = $owners; packages = $packages }
+}
+
+function Get-Msys2BundledPackages {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Dependencies,
+        [Parameter(Mandatory = $true)][string]$Msys2Root
+    )
+
+    $index = Get-Msys2PackageIndex -Msys2Root $Msys2Root
+    $mingwBin = Resolve-FullPath (Join-Path $Msys2Root "mingw64\bin")
+    $byPackage = [ordered]@{}
+    foreach ($dependency in $Dependencies) {
+        $source = Resolve-FullPath $dependency.source
+        if (-not $source.StartsWith($mingwBin, [System.StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+        $dllName = Split-Path -Leaf $source
+        $owner = $index.owners[$dllName.ToLowerInvariant()]
+        if ([string]::IsNullOrWhiteSpace($owner)) {
+            throw "MSYS2 package owner was not found for bundled DLL: $dllName"
+        }
+        $dependency["msys2_package"] = $owner
+        $dependency["msys2_version"] = $index.packages[$owner].version
+        if (-not $byPackage.Contains($owner)) {
+            $package = $index.packages[$owner]
+            # GCC runtime DLLs are covered by the GCC Runtime Library Exception; every other
+            # (L)GPL package ships its exact MSYS2 source package in the source ZIP.
+            $needsSource = ($package.license -match 'GPL') -and ($package.base -ne "mingw-w64-gcc")
+            $byPackage[$owner] = [ordered]@{
+                name = $package.name
+                version = $package.version
+                base = $package.base
+                license = $package.license
+                url = $package.url
+                source_package = "$($package.base)-$($package.version).src.tar.zst"
+                source_url = "https://repo.msys2.org/mingw/sources/$($package.base)-$($package.version).src.tar.zst"
+                source_in_source_zip = $needsSource
+                dlls = New-Object System.Collections.Generic.List[string]
+            }
+        }
+        if (-not $byPackage[$owner].dlls.Contains($dllName)) {
+            $byPackage[$owner].dlls.Add($dllName)
+        }
+    }
+    return @($byPackage.Values)
+}
+
+function Write-Msys2PackageList {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Packages,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("MSYS2 MinGW64 packages bundled with WebFrameBridge")
+    $lines.Add("")
+    $lines.Add("The DLLs below are copied unmodified from these MSYS2 packages, except that")
+    $lines.Add("FFmpeg/libmpv-side imports of the MinGW runtime are renamed to private alias")
+    $lines.Add("names as described in SOURCE_OFFER.md. Packages marked 'source: included' have")
+    $lines.Add("their exact MSYS2 source package in the matching LGPL/GPL runtime source ZIP.")
+    $lines.Add("")
+    foreach ($package in ($Packages | Sort-Object { $_.name })) {
+        $lines.Add("$($package.name) $($package.version)")
+        $lines.Add("  License: $($package.license)")
+        $lines.Add("  DLLs: $($package.dlls -join ', ')")
+        $lines.Add("  Project: $($package.url)")
+        $lines.Add("  Source package: $($package.source_url)")
+        $lines.Add("  Source: $(if ($package.source_in_source_zip) { 'included in the source ZIP under msys2-sources/' } else { 'not included; available from the source package URL above' })")
+        $lines.Add("")
+    }
+    $lines | Set-Content -LiteralPath $Path -Encoding UTF8
+}
+
+function Get-Msys2SourcePackages {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Packages,
+        [Parameter(Mandatory = $true)][string]$CacheDir
+    )
+
+    $cacheFull = Resolve-FullPath $CacheDir
+    New-Item -ItemType Directory -Force -Path $cacheFull | Out-Null
+    $files = New-Object System.Collections.Generic.List[object]
+    foreach ($package in $Packages) {
+        if (-not $package.source_in_source_zip) {
+            continue
+        }
+        $path = Join-Path $cacheFull $package.source_package
+        if (-not (Test-Path -LiteralPath $path)) {
+            Write-Host "Downloading MSYS2 source package: $($package.source_package)"
+            Invoke-WebRequest -UseBasicParsing -Uri $package.source_url -OutFile $path
+        }
+        $files.Add([ordered]@{
+            name = $package.source_package
+            path = $path
+            sha256 = Get-FileSha256 $path
+        })
+    }
+    return $files
 }
 
 function Resolve-Spout2LibraryPath {
@@ -1259,7 +1462,10 @@ function New-SourceOfferArchive {
         [Parameter(Mandatory = $true)][string]$RuntimeBuildRoot,
         [Parameter(Mandatory = $true)][string]$DestinationZip,
         [Parameter(Mandatory = $true)][string]$ManifestPath,
-        $PublicManifest = $null
+        $PublicManifest = $null,
+        $YtDlpInfo = $null,
+        [object[]]$Msys2Packages = @(),
+        [object[]]$Msys2SourceFiles = @()
     )
 
     $sourceRoot = Join-Path $RuntimeBuildRoot "src"
@@ -1311,7 +1517,28 @@ function New-SourceOfferArchive {
             Copy-Item -LiteralPath $logs -Destination (Join-Path $tempRoot "logs") -Recurse -Force
         }
 
+        if ($null -ne $YtDlpInfo -and $YtDlpInfo.included) {
+            $ytDlpDir = Join-Path $tempRoot "yt-dlp"
+            New-Item -ItemType Directory -Force -Path $ytDlpDir | Out-Null
+            Copy-Item -LiteralPath $YtDlpInfo.source_tarball.source -Destination (Join-Path $ytDlpDir "yt-dlp-$($YtDlpInfo.version).tar.gz") -Force
+            Copy-Item -LiteralPath $YtDlpInfo.third_party_licenses.source -Destination (Join-Path $ytDlpDir "THIRD_PARTY_LICENSES.txt") -Force
+        }
+
+        if ($Msys2Packages.Count -gt 0) {
+            $msys2Dir = Join-Path $tempRoot "msys2-sources"
+            New-Item -ItemType Directory -Force -Path $msys2Dir | Out-Null
+            Write-Msys2PackageList -Packages $Msys2Packages -Path (Join-Path $msys2Dir "BUNDLED-PACKAGES.txt")
+            foreach ($file in $Msys2SourceFiles) {
+                Copy-Item -LiteralPath $file.path -Destination (Join-Path $msys2Dir $file.name) -Force
+            }
+        }
+
+        # Upstream third-party files are copied verbatim; only local build records are scrubbed.
+        $verbatimDirs = @((Join-Path $tempRoot "yt-dlp"), (Join-Path $tempRoot "msys2-sources"))
         Get-ChildItem -LiteralPath $tempRoot -Recurse -File | Where-Object {
+            $file = $_
+            -not ($verbatimDirs | Where-Object { $file.FullName.StartsWith($_ + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase) })
+        } | Where-Object {
             $_.Extension -in @(".txt", ".log", ".args", ".json", ".diff")
         } | ForEach-Object {
             $text = Get-Content -LiteralPath $_.FullName -Raw
@@ -1402,6 +1629,10 @@ Copy-Item -LiteralPath (Join-Path $repoRoot "SOURCE_OFFER.md") -Destination $sta
 Copy-Item -LiteralPath (Join-Path $repoRoot "licenses") -Destination (Join-Path $stagingDir "licenses") -Recurse -Force
 $publicManifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $stagingDir "runtime-manifest.json") -Encoding UTF8
 $msys2Licenses = Copy-Msys2LicenseDirectories -SearchDirs $runtimeDependencySearchDirs -DestinationRoot (Join-Path $stagingDir "licenses")
+Copy-YtDlpLicenseMaterial -YtDlpInfo $ytDlpPackageInfo -DestinationLicenseRoot (Join-Path $stagingDir "licenses")
+$msys2Root = Get-Msys2RootForDependencies -SearchDirs $runtimeDependencySearchDirs
+$msys2Packages = @(Get-Msys2BundledPackages -Dependencies (@($ffmpegDependencies) + @($mpvDependencies)) -Msys2Root $msys2Root)
+Write-Msys2PackageList -Packages $msys2Packages -Path (Join-Path $stagingDir "licenses\MSYS2-MinGW64\BUNDLED-PACKAGES.txt")
 
 $ndiPackageInfo = [ordered]@{
     included = $false
@@ -1457,6 +1688,7 @@ $verification = [ordered]@{
         mpv = $mpvDependencies
     }
     msys2_mingw64_licenses = $msys2Licenses
+    msys2_packages = $msys2Packages
     yt_dlp = $ytDlpPackageInfo
     spout2_runtime = $spout2PackageInfo
     ndi_runtime = $ndiPackageInfo
@@ -1491,7 +1723,9 @@ if (-not $SkipSourceArchive) {
         $sourceArchiveBaseName = $PackageName + "-source"
     }
     $sourceZip = Join-Path $outputDirFull ($sourceArchiveBaseName + ".zip")
-    New-SourceOfferArchive -RuntimeBuildRoot $runtimeBuildRoot -DestinationZip $sourceZip -ManifestPath $runtimeManifestFull -PublicManifest $publicManifest
+    $msys2SourceFiles = @(Get-Msys2SourcePackages -Packages $msys2Packages -CacheDir $Msys2SourceCacheDir)
+    New-SourceOfferArchive -RuntimeBuildRoot $runtimeBuildRoot -DestinationZip $sourceZip -ManifestPath $runtimeManifestFull -PublicManifest $publicManifest `
+        -YtDlpInfo $ytDlpPackageInfo -Msys2Packages $msys2Packages -Msys2SourceFiles $msys2SourceFiles
 }
 
 Write-Host "Created package: $zipPath"
