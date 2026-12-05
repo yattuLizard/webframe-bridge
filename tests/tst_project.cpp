@@ -342,7 +342,7 @@ private slots:
         QVERIFY2(policyFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(policyPath));
 
         const QString policy = QString::fromUtf8(policyFile.readAll());
-        QVERIFY(policy.contains(QStringLiteral("LGPL 自前ビルド runtime")));
+        QVERIFY(policy.contains(QStringLiteral("LGPL 構成として自前ビルドした runtime")));
         QVERIFY(policy.contains(QStringLiteral("scripts/build-lgpl-runtimes-windows.ps1")));
         QVERIFY(policy.contains(QStringLiteral("MSYS2 MinGW64 DLL")));
         QVERIFY(policy.contains(QStringLiteral("licenses/MSYS2-MinGW64/")));
