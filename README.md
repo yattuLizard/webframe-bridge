@@ -18,25 +18,25 @@ WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描�
 
 ## ダウンロード
 
-最新版は [v1.2.0](https://github.com/yattuLizard/webframe-bridge/releases/tag/v1.2.0) です。以前のバージョンは [Releases](https://github.com/yattuLizard/webframe-bridge/releases) にあります。
+最新版は [Releases の Latest](https://github.com/yattuLizard/webframe-bridge/releases/latest) からダウンロードでき、以前のバージョンは [Releases](https://github.com/yattuLizard/webframe-bridge/releases) にあります。ファイル名の `<version>` には `1.2.2` のようなバージョンが入ります。
 
 ### Windows（x64）
 
 | ファイル | 内容 |
 | --- | --- |
-| `WebFrameBridge-v1.2.0-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
-| `WebFrameBridge-v1.2.0-windows-x64-ndi.zip` | NDI runtime 6.4.0.2 同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
-| `WebFrameBridge-v1.2.0-lgpl-runtime-source.zip` | Windows版に同梱しているFFmpeg / libmpvのソースとビルド記録、yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
-| `WebFrameBridge-v1.2.0-third-party-source.zip` | Windows版に同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` 内のコピーレフトなパッケージのソース |
+| `WebFrameBridge-v<version>-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
+| `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
+| `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | Windows版に同梱しているFFmpeg / libmpvのソースとビルド記録、yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
+| `WebFrameBridge-v<version>-third-party-source.zip` | Windows版に同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` 内のコピーレフトなパッケージのソース |
 
 ### macOS（Apple Silicon、macOS 27.2以降）
 
 | ファイル | 内容 |
 | --- | --- |
-| `WebFrameBridge-v1.2.0-macos-arm64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
-| `WebFrameBridge-v1.2.0-macos-arm64-ndi.zip` | NDI runtime 6.4.0.2 同梱版。同梱のNDI runtimeにはNDI SDK License Agreementが適用されます |
-| `WebFrameBridge-v1.2.0-macos-lgpl-runtime-source.zip` | macOS版に同梱しているFFmpeg / libmpv、yt-dlp、Syphonのソースとビルド記録 |
-| `WebFrameBridge-v1.2.0-macos-third-party-source.zip` | macOS版に同梱しているQt、Homebrew由来のライブラリ、Node.js、`yt-dlp_macos` 内のコピーレフトなパッケージのソース |
+| `WebFrameBridge-v<version>-macos-arm64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
+| `WebFrameBridge-v<version>-macos-arm64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI SDK License Agreementが適用されます |
+| `WebFrameBridge-v<version>-macos-lgpl-runtime-source.zip` | macOS版に同梱しているFFmpeg / libmpv、yt-dlp、Syphonのソースとビルド記録 |
+| `WebFrameBridge-v<version>-macos-third-party-source.zip` | macOS版に同梱しているQt、Homebrew由来のライブラリ、Node.js、`yt-dlp_macos` 内のコピーレフトなパッケージのソース |
 
 macOS版はAppleの公証（notarization）を受けていません。初回はZIP内の `START_HERE.txt` の手順で開いてください。Intel Macと、27.2より前のmacOSでは動きません。
 
