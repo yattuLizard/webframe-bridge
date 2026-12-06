@@ -3,9 +3,9 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.1.7`（YouTube 用の JavaScript 実行環境を Node.js に変更）
+- 次回 Release: `v1.2.0`（macOS 版と Syphon 出力を追加）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.1.7`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.2.0`）と書きます。
 
 ## Release の流れ
 
@@ -13,6 +13,7 @@
 2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する。あわせて `scripts/fetch-node-windows.ps1` で最新の Node.js LTS を取得する（[yt-dlp](#yt-dlp) 参照）
 3. `build-release` をビルドし、テストを通す（[Release 前チェック](#release-前チェック) 参照）
 4. 標準 ZIP、LGPL runtime source ZIP、third-party source ZIP、必要なら NDI 同梱 ZIP を作る（[Package commands](#package-commands) 参照）
+   - macOS 版の ZIP は Mac で作る（[macOS](#macos) 参照）。Windows 版と macOS 版は同じコミットから作る
 5. ZIP の中身を確認する
 6. 公開リポジトリに `v<version>` タグを作り、GitHub Release に asset を置く
 
@@ -140,7 +141,7 @@ Deno ではなく Node.js を使うのは、Node.js の公式配布物に、Node
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.1.7"
+$Version = "1.2.0"
 ```
 
 標準版と LGPL runtime source:
