@@ -2,6 +2,8 @@
 
 WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI®/Spout2へ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
 
+![WebFrameBridgeのメイン画面。上部のPreviewにテストパターン映像が表示され、下部にURL、再生操作、出力名、出力方式、解像度、FPS、キューの欄が並んでいる](docs/images/main-window.png)
+
 ## 主な機能
 
 - MP4 URL、HLS URL、YouTube URLの再生
@@ -11,6 +13,8 @@ WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描�
 - 再生位置バー、クリック/ドラッグseek、ホバーサムネイル
 - JSON設定保存とファイルログ
 - NDI/Spout2 SDKなしでもビルドできるスタブ構成
+
+![再生位置バーにカーソルを合わせ、01:02の位置のサムネイルがポップアップで表示されている画面](docs/images/hover-thumbnail.png)
 
 ## ダウンロード
 
