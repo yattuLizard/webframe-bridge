@@ -130,7 +130,7 @@ YouTube URLはmpvのytdl hookから `yt-dlp` または `youtube-dl` を使って
 
 - `yt-dlp` がインストールされているか
 - `yt-dlp` が古くないか
-- `app\deno\deno.exe` があるか。yt-dlpはYouTubeの解析にJavaScript実行環境（Deno）を使います。見つからないと多くの形式が取得できず、`HTTP 403` で失敗します。公開ZIPには同梱しています。別の場所のDenoを使う場合は、環境変数 `FRAMEBRIDGE_DENO` に `deno.exe` の絶対パスを指定します
+- `app\node\node.exe` があるか。yt-dlpはYouTubeの解析にJavaScript実行環境（Node.js）を使います。見つからないと多くの形式が取得できず、`HTTP 403` で失敗します。公開ZIPには同梱しています。別の場所のNode.jsを使う場合は環境変数 `FRAMEBRIDGE_NODE` に `node.exe` の絶対パスを、Denoを使う場合は `FRAMEBRIDGE_DENO` に `deno.exe` の絶対パスを指定します
 - 対象URLがログイン、年齢確認、地域制限、メンバー限定などCookieや認証を要求していないか
 - 必要に応じて `FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS` でCookieを使わない範囲のextractor設定を渡せるか
 

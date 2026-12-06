@@ -3,14 +3,14 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.1.6`（YouTube 用に Deno を同梱）
+- 次回 Release: `v1.1.7`（YouTube 用の JavaScript 実行環境を Node.js に変更）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.1.6`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.1.7`）と書きます。
 
 ## Release の流れ
 
 1. `CMakeLists.txt` の `project(... VERSION <version>)` を更新する
-2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する。あわせて `scripts/fetch-deno-windows.ps1` で最新の Deno を取得する（[yt-dlp](#yt-dlp) 参照）
+2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する。あわせて `scripts/fetch-node-windows.ps1` で最新の Node.js LTS を取得する（[yt-dlp](#yt-dlp) 参照）
 3. `build-release` をビルドし、テストを通す（[Release 前チェック](#release-前チェック) 参照）
 4. 標準 ZIP、LGPL runtime source ZIP、third-party source ZIP、必要なら NDI 同梱 ZIP を作る（[Package commands](#package-commands) 参照）
 5. ZIP の中身を確認する
@@ -37,7 +37,7 @@
    - 同梱している Qt モジュール（qtbase、qtmultimedia、qtsvg、qttranslations）のソースを含める。Qt の LGPL は、改変していなくても対応する完全なソースの提供を求めている
    - Qt の MinGW ツールチェーン由来の GCC runtime（GCC 13.1.0、MinGW-builds のスクリプトとパッチ、mingw-w64）と、MSYS2 由来の GCC runtime のソースを含める
    - `yt-dlp.exe` に入っているコピーレフトの Python パッケージ（mutagen、certifi）のソースを含める
-   - 同梱している Deno のソース（`deno_src.tar.gz`）を含める
+   - 同梱している Node.js のソース（`node-v<version>.tar.xz`）を含める
    - すべてのダウンロードは署名か公開されているチェックサムで検証し、ZIP 内の `SOURCES.md` に対応関係と SHA-256 を書く
 
 NDI の再配布条件を確認できない場合、Release には標準 ZIP と 2 つの source ZIP だけを含めます。
@@ -123,21 +123,25 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 - `package-verification.json` の `yt_dlp` に、同梱した yt-dlp のバージョン、ライセンス、ソース tarball とライセンス一覧の SHA-256 が記録される。同梱した yt-dlp のバージョンは Release note にも書く
 - 利用者は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱 yt-dlp を更新できる
 
-### Deno（yt-dlp 用の JavaScript 実行環境）
+### Node.js（yt-dlp 用の JavaScript 実行環境）
 
-現在の yt-dlp は、YouTube の JavaScript の課題を解くために JavaScript 実行環境を必要とします。実行環境がない PC では、多くの形式が取得できず、再生が `HTTP 403` で失敗します。そのため公式の Deno（MIT）を `app/deno/deno.exe` に同梱し、アプリは yt-dlp を起動するときに `--js-runtimes deno:<パス>` で渡します。
+現在の yt-dlp は、YouTube の JavaScript の課題を解くために JavaScript 実行環境を必要とします。実行環境がない PC では、多くの形式が取得できず、再生が `HTTP 403` で失敗します。そのため公式の Node.js（LTS）を `app/node/node.exe` に同梱し、アプリは yt-dlp を起動するときに `--js-runtimes node:<パス>` で渡します。
 
-- `scripts/fetch-deno-windows.ps1` は最新の Deno を `.deps\deno\` に取得し、公式の SHA-256 と照合する。ライセンスと SHA-256 一覧は `.deps\deno\source\<version>\` に保存する
-- Package script は `deno.exe` を公式の SHA-256 と照合してから同梱し、`licenses/deno/LICENSE.md` を入れ、`package-verification.json` の `deno` に記録する
-- third-party source ZIP の `deno/` に、同じバージョンの Deno ソース（`deno_src.tar.gz`）を入れる
-- 動作確認は、開発用の Deno が PATH にない状態（例: PATH を Windows 標準のフォルダだけにする）で行う
+Deno ではなく Node.js を使うのは、Node.js の公式配布物に、同梱しているすべての第三者部品（V8、ICU、OpenSSL、libuv など）のライセンスをまとめた `LICENSE` が付いており、公式のソースアーカイブにもそれらの部品がすべて含まれているためです。
+
+- `scripts/fetch-node-windows.ps1` は最新の Node.js LTS を `.deps\node\` に取得し、公式の `SHASUMS256.txt` との照合と、OpenJS Foundation の署名の確認を行う。`LICENSE` と `SHASUMS256.txt` は `.deps\node\source\<version>\` に保存する
+- Package script は `node.exe` を検証済みの公式配布物と照合し、署名を確認してから同梱する。`licenses/node/LICENSE` を入れ、`package-verification.json` の `node` に記録する
+- third-party source ZIP の `node/` に、同じバージョンの Node.js ソース（`node-v<version>.tar.xz`）を入れる。公式の `SHASUMS256.txt` と照合する
+- 動作確認は、開発用の Node.js や Deno が PATH にない状態（例: PATH を Windows 標準のフォルダだけにする）で行う
+
+`windeployqt` は `--no-system-d3d-compiler --no-opengl-sw` で実行し、`D3Dcompiler_47.dll`（Windows 10 以降に標準で入っている）と Mesa のソフトウェア OpenGL（`opengl32sw.dll`）は同梱しません。
 
 ## Package commands
 
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.1.6"
+$Version = "1.1.7"
 ```
 
 標準版と LGPL runtime source:

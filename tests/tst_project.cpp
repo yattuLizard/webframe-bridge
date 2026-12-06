@@ -271,24 +271,26 @@ private slots:
         QVERIFY(arguments.contains(QStringLiteral("--extractor-args")));
         QVERIFY(youtubeErrorLooksRetryableNoCookie(QStringLiteral("Sign in to confirm you're not a bot.")));
 
-        // A bundled Deno is passed to yt-dlp so YouTube's JavaScript challenges can be solved.
-        const QByteArray previousDeno = qgetenv("FRAMEBRIDGE_DENO");
-        QTemporaryDir denoDir;
-        QVERIFY(denoDir.isValid());
-        QFile denoFile(denoDir.filePath(QStringLiteral("deno.exe")));
-        QVERIFY(denoFile.open(QIODevice::WriteOnly));
-        denoFile.close();
-        qputenv("FRAMEBRIDGE_DENO", QDir::toNativeSeparators(denoFile.fileName()).toLocal8Bit());
-        const QString denoPath = QDir::toNativeSeparators(QFileInfo(denoFile.fileName()).absoluteFilePath());
-        QCOMPARE(youtubeJsRuntimeExecutable(), denoPath);
-        const QStringList withDeno = youtubeNoCookieArguments(attempts.first());
-        QVERIFY(withDeno.contains(QStringLiteral("--js-runtimes")));
-        QVERIFY(withDeno.contains(QStringLiteral("deno:%1").arg(denoPath)));
-        QVERIFY(youtubeNoCookieMpvRawOptions(attempts.first()).contains(QStringLiteral("js-runtimes=deno:%1").arg(denoPath)));
-        if (previousDeno.isNull()) {
-            qunsetenv("FRAMEBRIDGE_DENO");
+        // The bundled Node.js is passed to yt-dlp so YouTube's JavaScript challenges can be solved.
+        const QByteArray previousNode = qgetenv("FRAMEBRIDGE_NODE");
+        QTemporaryDir nodeDir;
+        QVERIFY(nodeDir.isValid());
+        QFile nodeFile(nodeDir.filePath(QStringLiteral("node.exe")));
+        QVERIFY(nodeFile.open(QIODevice::WriteOnly));
+        nodeFile.close();
+        qputenv("FRAMEBRIDGE_NODE", QDir::toNativeSeparators(nodeFile.fileName()).toLocal8Bit());
+        const QString nodePath = QDir::toNativeSeparators(QFileInfo(nodeFile.fileName()).absoluteFilePath());
+        QCOMPARE(youtubeJsRuntimeExecutable(), nodePath);
+        const QStringList withNode = youtubeNoCookieArguments(attempts.first());
+        QVERIFY(withNode.contains(QStringLiteral("--js-runtimes")));
+        QVERIFY(withNode.contains(QStringLiteral("node:%1").arg(nodePath)));
+        QVERIFY(youtubeNoCookieMpvRawOptions(attempts.first()).contains(QStringLiteral("js-runtimes=node:%1").arg(nodePath)));
+        QCOMPARE(youtubeJsRuntimeName(QStringLiteral("C:/tools/deno.exe")), QStringLiteral("deno"));
+        QCOMPARE(youtubeJsRuntimeName(QStringLiteral("C:/tools/node.exe")), QStringLiteral("node"));
+        if (previousNode.isNull()) {
+            qunsetenv("FRAMEBRIDGE_NODE");
         } else {
-            qputenv("FRAMEBRIDGE_DENO", previousDeno);
+            qputenv("FRAMEBRIDGE_NODE", previousNode);
         }
 
         const QStringList mpvRawOptions = youtubeNoCookieMpvRawOptions(attempts.first());
@@ -420,7 +422,9 @@ private slots:
         QVERIFY(sourceOffer.contains(QStringLiteral("## Written offer")));
         QVERIFY(sourceOffer.contains(QStringLiteral("third-party-source.zip")));
         QVERIFY(sourceOffer.contains(QStringLiteral("gcc-qt-toolchain/")));
-        QVERIFY(thirdPartyNotices.contains(QStringLiteral("Mesa")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("licenses/node/LICENSE")));
+        // D3Dcompiler_47.dll and the Mesa software OpenGL fallback are not redistributed.
+        QVERIFY(!thirdPartyNotices.contains(QStringLiteral("opengl32sw.dll")));
         QVERIFY(!thirdPartyNotices.contains(QStringLiteral("uses Qt-provided dynamic FFmpeg backend files")));
 
         const QString ndiNotice = LicenseDialog::bundledLicenseText(QStringLiteral("NDI-Runtime-Notice.txt"));
@@ -461,7 +465,7 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-ImportedDllDependencies")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpRuntime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpLicenseMaterial")));
-        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-DenoRuntime")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-NodeRuntime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2BundledPackages")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2SourcePackages")));
         QVERIFY(packageScriptText.contains(QStringLiteral("BUNDLED-PACKAGES.txt")));

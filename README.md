@@ -1,6 +1,6 @@
 # WebFrameBridge
 
-WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI/Spout2へ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
+WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI®/Spout2へ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
 
 ## 主な機能
 
@@ -21,11 +21,11 @@ Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases
 | `WebFrameBridge-v<version>-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
 | `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
 | `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録 |
-| `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCCランタイム、Deno、yt-dlp内の部品のソース |
+| `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCCランタイム、Node.js、yt-dlp内の部品のソース |
 
 NDI runtimeのバージョンと場所は、アプリの `Tools` > `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
 
-YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のDeno（MIT）も同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
+YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のNode.jsも同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
 
 ## 利用上の注意
 

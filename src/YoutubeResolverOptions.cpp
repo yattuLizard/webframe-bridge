@@ -10,18 +10,20 @@ namespace framebridge {
 QString youtubeJsRuntimeExecutable()
 {
 #if defined(Q_OS_WIN)
-    const QString denoName = QStringLiteral("deno.exe");
+    const QString nodeName = QStringLiteral("node.exe");
 #else
-    const QString denoName = QStringLiteral("deno");
+    const QString nodeName = QStringLiteral("node");
 #endif
     QStringList candidates;
-    const QString configured = qEnvironmentVariable("FRAMEBRIDGE_DENO").trimmed();
-    if (!configured.isEmpty()) {
-        candidates.append(configured);
+    for (const char* variable : { "FRAMEBRIDGE_NODE", "FRAMEBRIDGE_DENO" }) {
+        const QString configured = qEnvironmentVariable(variable).trimmed();
+        if (!configured.isEmpty()) {
+            candidates.append(configured);
+        }
     }
     const QDir appDir(QCoreApplication::applicationDirPath());
-    candidates.append(appDir.filePath(QStringLiteral("deno/") + denoName));
-    candidates.append(appDir.filePath(QStringLiteral("../.deps/deno/") + denoName));
+    candidates.append(appDir.filePath(QStringLiteral("node/") + nodeName));
+    candidates.append(appDir.filePath(QStringLiteral("../.deps/node/") + nodeName));
 
     for (const QString& candidate : candidates) {
         const QFileInfo info(candidate);
@@ -32,15 +34,22 @@ QString youtubeJsRuntimeExecutable()
     return QString();
 }
 
+QString youtubeJsRuntimeName(const QString& executable)
+{
+    return QFileInfo(executable).completeBaseName().compare(QStringLiteral("deno"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("deno")
+        : QStringLiteral("node");
+}
+
 QStringList youtubeJsRuntimeArguments()
 {
     // yt-dlp needs a JavaScript runtime to solve YouTube's challenges. Point it at
-    // the bundled Deno; without one, yt-dlp falls back to a Deno found on PATH.
-    const QString deno = youtubeJsRuntimeExecutable();
-    if (deno.isEmpty()) {
+    // the bundled Node.js; without one, yt-dlp only looks for Deno on PATH.
+    const QString runtime = youtubeJsRuntimeExecutable();
+    if (runtime.isEmpty()) {
         return {};
     }
-    return { QStringLiteral("--js-runtimes"), QStringLiteral("deno:%1").arg(deno) };
+    return { QStringLiteral("--js-runtimes"), QStringLiteral("%1:%2").arg(youtubeJsRuntimeName(runtime), runtime) };
 }
 
 QStringList youtubeExtractorArgAttempts()
@@ -98,9 +107,9 @@ QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs)
         QStringLiteral("no-cookies-from-browser="),
         QStringLiteral("extractor-args=%1").arg(effectiveExtractorArgs),
     };
-    const QString deno = youtubeJsRuntimeExecutable();
-    if (!deno.isEmpty()) {
-        options.append(QStringLiteral("js-runtimes=deno:%1").arg(deno));
+    const QString runtime = youtubeJsRuntimeExecutable();
+    if (!runtime.isEmpty()) {
+        options.append(QStringLiteral("js-runtimes=%1:%2").arg(youtubeJsRuntimeName(runtime), runtime));
     }
     return options;
 }

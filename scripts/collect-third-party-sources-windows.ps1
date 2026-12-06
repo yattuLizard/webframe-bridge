@@ -9,8 +9,8 @@ the release packages ship but that are not built by WebFrameBridge itself:
   libwinpthread) together with the MinGW-builds scripts and patches
 - GCC runtime libraries from MSYS2 used by the FFmpeg/libmpv dependency set
 - copyleft Python packages inside the official yt-dlp.exe
-- the Deno source archive for the bundled deno.exe (it contains V8 and
-  third-party crates, some under MPL-2.0)
+- the Node.js source archive for the bundled node.exe (it contains V8, ICU,
+  OpenSSL and the other bundled dependencies)
 
 Every download is verified (signature or published checksum) before it is
 included, and SOURCES.md in the ZIP lists what each archive corresponds to.
@@ -27,7 +27,7 @@ param(
     [string]$CacheDir = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\third-party-sources"),
     [string]$Msys2Root = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\tools\msys64"),
     [string]$YtDlpPath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\yt-dlp\yt-dlp.exe"),
-    [string]$DenoPath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\deno\deno.exe"),
+    [string]$NodePath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\node\node.exe"),
     [string]$QtVersion = "6.8.3",
     [string[]]$QtModules = @("qtbase", "qtmultimedia", "qtsvg", "qttranslations"),
     # MinGW-builds script revision used for the Qt 6.8 MinGW 13.1.0 toolchain
@@ -215,17 +215,32 @@ foreach ($package in @(
         -CorrespondsTo "$($package.name) $version ($($package.license)) bundled inside app/yt-dlp/yt-dlp.exe"
 }
 
-# --- Deno (JavaScript runtime used by yt-dlp) ---------------------------------------
-if (Test-Path -LiteralPath $DenoPath) {
-    $denoVersionLine = (& $DenoPath --version | Select-Object -First 1)
-    if ($denoVersionLine -notmatch '^deno (\d+\.\d+\.\d+)') {
-        throw "Could not read the Deno version from $DenoPath."
+# --- Node.js (JavaScript runtime used by yt-dlp) ------------------------------------
+if (Test-Path -LiteralPath $NodePath) {
+    $nodeVersionText = (& $NodePath --version).Trim()
+    if ($nodeVersionText -notmatch '^v(\d+\.\d+\.\d+)$') {
+        throw "Could not read the Node.js version from $NodePath."
     }
-    $denoVersion = $Matches[1]
-    $denoSourceUrl = "https://github.com/denoland/deno/releases/download/v$denoVersion/deno_src.tar.gz"
-    $denoSource = Save-Cached -Url $denoSourceUrl -FileName "deno_src-$denoVersion.tar.gz"
-    Add-Entry -Group "deno" -Path $denoSource -Url $denoSourceUrl -Verification "Official Deno v$denoVersion release asset (HTTPS); the bundled deno.exe is verified against the published SHA-256 by the package script" `
-        -CorrespondsTo "app/deno/deno.exe (Deno $denoVersion, MIT; includes V8 and other third-party components)"
+    $nodeVersion = $Matches[1]
+    $nodeSums = Join-Path (Split-Path -Parent $NodePath) "source\$nodeVersion\SHASUMS256.txt"
+    if (-not (Test-Path -LiteralPath $nodeSums)) {
+        throw "Official SHASUMS256.txt for Node.js $nodeVersion was not found. Run scripts/fetch-node-windows.ps1."
+    }
+    $nodeSourceName = "node-v$nodeVersion.tar.xz"
+    $nodeSourceUrl = "https://nodejs.org/dist/v$nodeVersion/$nodeSourceName"
+    $nodeSource = Save-Cached -Url $nodeSourceUrl -FileName $nodeSourceName
+    $expected = ""
+    foreach ($line in Get-Content -LiteralPath $nodeSums) {
+        $parts = $line -split '\s+', 2
+        if ($parts.Count -eq 2 -and $parts[1].Trim() -eq $nodeSourceName) {
+            $expected = $parts[0].ToLowerInvariant()
+        }
+    }
+    if (-not $expected -or (Get-Sha256 $nodeSource) -ne $expected) {
+        throw "Node.js source archive does not match the official SHASUMS256.txt."
+    }
+    Add-Entry -Group "node" -Path $nodeSource -Url $nodeSourceUrl -Verification "SHA-256 listed in the official Node.js SHASUMS256.txt" `
+        -CorrespondsTo "app/node/node.exe (Node.js $nodeVersion; the archive includes all bundled dependencies under deps/)"
 }
 
 # --- assemble the ZIP -------------------------------------------------------------
