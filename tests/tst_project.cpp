@@ -284,6 +284,12 @@ private slots:
         const QStringList attempts = youtubeExtractorArgAttempts();
         QVERIFY(attempts.size() > 1);
         QVERIFY(attempts.first().contains(QStringLiteral("youtube:player_client=")));
+        // android_vr https formats need a GVS PO token and return HTTP 403, so it must not be tried first.
+        QVERIFY(!attempts.first().contains(QStringLiteral("android_vr")));
+        QVERIFY(youtubeMpvLogLooksRetryable(QStringLiteral("HTTP error 403")));
+        QVERIFY(youtubeMpvLogLooksRetryable(QStringLiteral("https: HTTP error 403 Forbidden")));
+        QVERIFY(youtubeMpvLogLooksRetryable(QStringLiteral("Server returned 403 Forbidden (access denied)")));
+        QVERIFY(!youtubeMpvLogLooksRetryable(QStringLiteral("HTTP error 404 Not Found")));
 
         const QString formatSelector = youtubeMpvFormatSelector();
         QVERIFY(formatSelector.contains(QStringLiteral("vcodec^=avc1")));

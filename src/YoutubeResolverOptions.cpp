@@ -59,11 +59,13 @@ QStringList youtubeExtractorArgAttempts()
         return { configured };
     }
 
+    // android_vr https formats now need a GVS PO token and fail with HTTP 403,
+    // so the tv client comes first. Players move to the next entry on 403.
     QStringList attempts {
+        QStringLiteral("youtube:player_client=tv,web_embedded"),
         QStringLiteral("youtube:player_client=android_vr,web_embedded,tv"),
         QStringLiteral("youtube:player_client=ios,android"),
         QStringLiteral("youtube:player_client=web_creator,web_safari,mweb"),
-        QStringLiteral("youtube:player_client=tv,web_embedded"),
         QStringLiteral("youtube:player_client=android_vr"),
     };
     attempts.removeDuplicates();
@@ -83,7 +85,7 @@ QString youtubeMpvFormatSelector()
 QStringList youtubeNoCookieArguments(const QString& extractorArgs)
 {
     const QString effectiveExtractorArgs = extractorArgs.trimmed().isEmpty()
-        ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
+        ? youtubeExtractorArgAttempts().first()
         : extractorArgs.trimmed();
 
     QStringList arguments {
@@ -99,7 +101,7 @@ QStringList youtubeNoCookieArguments(const QString& extractorArgs)
 QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs)
 {
     const QString effectiveExtractorArgs = extractorArgs.trimmed().isEmpty()
-        ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
+        ? youtubeExtractorArgAttempts().first()
         : extractorArgs.trimmed();
 
     QStringList options {
@@ -135,6 +137,13 @@ bool youtubeErrorLooksRetryableNoCookie(const QString& details)
         || details.contains(QStringLiteral("not a bot"), Qt::CaseInsensitive)
         || details.contains(QStringLiteral("Requested format is not available"), Qt::CaseInsensitive)
         || details.contains(QStringLiteral("This video is unavailable"), Qt::CaseInsensitive);
+}
+
+bool youtubeMpvLogLooksRetryable(const QString& text)
+{
+    return text.contains(QStringLiteral("HTTP error 403"), Qt::CaseInsensitive)
+        || text.contains(QStringLiteral("403 Forbidden"), Qt::CaseInsensitive)
+        || youtubeErrorLooksRetryableNoCookie(text);
 }
 
 } // namespace framebridge

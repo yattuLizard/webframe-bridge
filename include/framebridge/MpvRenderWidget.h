@@ -10,6 +10,7 @@
 #include <QLibrary>
 #include <QOpenGLWidget>
 #include <QSize>
+#include <QStringList>
 #include <QTimer>
 
 class QOpenGLExtraFunctions;
@@ -143,6 +144,7 @@ private:
     bool resolveSymbols();
     bool command(std::initializer_list<QByteArray> arguments);
     bool setMpvYtdlRawOptions(const QString& extractorArgs);
+    void retryYoutubeWithNextClient();
     bool setFlagProperty(const char* name, bool value);
     bool getFlagProperty(const char* name, bool* value) const;
     bool setDoubleProperty(const char* name, double value);
@@ -197,6 +199,10 @@ private:
     double m_lastPositionSeconds = -1.0;
     double m_lastDurationSeconds = -1.0;
     QString m_loadedUrl;
+    QStringList m_youtubeAttempts;
+    int m_youtubeAttemptIndex = 0;
+    bool m_youtubeRetryQueued = false;
+    bool m_youtubeAwaitingStartFile = false;
     QElapsedTimer m_externalFrameTimer;
 
     MpvCreateFn m_mpvCreate = nullptr;

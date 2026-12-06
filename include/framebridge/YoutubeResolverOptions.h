@@ -17,5 +17,8 @@ QStringList youtubeNoCookieArguments(const QString& extractorArgs);
 QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs);
 QString youtubeNoCookieTroubleshootingHint(const QString& details);
 bool youtubeErrorLooksRetryableNoCookie(const QString& details);
+// True when an mpv log line during YouTube playback means the current yt-dlp
+// client should be replaced by the next entry of youtubeExtractorArgAttempts().
+bool youtubeMpvLogLooksRetryable(const QString& text);
 
 } // namespace framebridge

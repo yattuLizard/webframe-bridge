@@ -111,10 +111,7 @@ QStringList youtubeResolverCandidates()
 
 QString youtubeExtractorArgs()
 {
-    const QString configured = qEnvironmentVariable("FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS").trimmed();
-    return configured.isEmpty()
-        ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
-        : configured;
+    return youtubeExtractorArgAttempts().first();
 }
 
 QString secondsArgument(double seconds)

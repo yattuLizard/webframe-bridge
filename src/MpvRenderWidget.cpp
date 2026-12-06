@@ -350,6 +350,15 @@ bool MpvRenderWidget::load(const QString& url, bool autoplay)
 
     ensureRenderContextForPlayback();
     setFlagProperty("pause", !autoplay);
+    m_youtubeAttempts.clear();
+    m_youtubeAttemptIndex = 0;
+    m_youtubeRetryQueued = false;
+    m_youtubeAwaitingStartFile = false;
+    if (looksLikeYouTubeUrl(url) && !resolvedYoutubeResolver().isEmpty()) {
+        // A retry for an earlier URL may have left a later client in place.
+        m_youtubeAttempts = youtubeExtractorArgAttempts();
+        setMpvYtdlRawOptions(m_youtubeAttempts.first());
+    }
     const bool loaded = command({ QByteArrayLiteral("loadfile"), url.toUtf8(), QByteArrayLiteral("replace") });
     if (loaded) {
         m_loaded = true;
@@ -364,6 +373,34 @@ bool MpvRenderWidget::load(const QString& url, bool autoplay)
         update();
     }
     return loaded;
+}
+
+void MpvRenderWidget::retryYoutubeWithNextClient()
+{
+    m_youtubeRetryQueued = false;
+    if (!m_loaded || m_loadedUrl.isEmpty() || m_youtubeAttemptIndex + 1 >= m_youtubeAttempts.size()) {
+        return;
+    }
+
+    ++m_youtubeAttemptIndex;
+    const QString extractorArgs = m_youtubeAttempts.at(m_youtubeAttemptIndex);
+    Logger::instance().info(QStringLiteral("Retrying YouTube playback with yt-dlp %1 (attempt %2/%3).")
+                                .arg(extractorArgs)
+                                .arg(m_youtubeAttemptIndex + 1)
+                                .arg(m_youtubeAttempts.size()));
+    setMpvYtdlRawOptions(extractorArgs);
+    // Messages from the failed load can still be queued; ignore them until the new file starts.
+    m_youtubeAwaitingStartFile = true;
+    if (command({ QByteArrayLiteral("loadfile"), m_loadedUrl.toUtf8(), QByteArrayLiteral("replace") })) {
+        m_lastExternalFrameMsec = -1;
+        m_externalFrameTimer.restart();
+        m_lastPositionSeconds = -1.0;
+        m_lastDurationSeconds = -1.0;
+        m_eofReached = false;
+        m_pollTimer.start();
+    } else {
+        m_youtubeAwaitingStartFile = false;
+    }
 }
 
 void MpvRenderWidget::play()
@@ -1145,6 +1182,17 @@ void MpvRenderWidget::handleMpvEvent(void* rawEvent)
             return;
         }
         const QString formatted = QStringLiteral("mpv[%1/%2] %3").arg(prefix, level, text);
+        if (!m_youtubeAttempts.isEmpty() && !m_youtubeRetryQueued && !m_youtubeAwaitingStartFile
+            && youtubeMpvLogLooksRetryable(text)) {
+            if (m_youtubeAttemptIndex + 1 < m_youtubeAttempts.size()) {
+                m_youtubeRetryQueued = true;
+                QTimer::singleShot(0, this, &MpvRenderWidget::retryYoutubeWithNextClient);
+            } else if (m_youtubeAttempts.size() > 1) {
+                m_youtubeRetryQueued = true;
+                emit warningRaised(QStringLiteral(
+                    "YouTube playback failed with every yt-dlp client. Update yt-dlp from Tools > Check yt-dlp Updates..."));
+            }
+        }
         if (level == QStringLiteral("fatal") || level == QStringLiteral("error") || level == QStringLiteral("warn")) {
             Logger::instance().warning(formatted);
         } else {
@@ -1153,6 +1201,7 @@ void MpvRenderWidget::handleMpvEvent(void* rawEvent)
         break;
     }
     case MpvEventIdStartFile:
+        m_youtubeAwaitingStartFile = false;
         Logger::instance().info(QStringLiteral("mpv playback start-file."));
         break;
     case MpvEventIdFileLoaded:
