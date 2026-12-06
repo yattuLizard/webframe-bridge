@@ -18,27 +18,31 @@ WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描�
 
 ## ダウンロード
 
-Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases) から入手できます。
+最新版は [v1.2.0](https://github.com/yattuLizard/webframe-bridge/releases/tag/v1.2.0) です。以前のバージョンは [Releases](https://github.com/yattuLizard/webframe-bridge/releases) にあります。
+
+### Windows（x64）
 
 | ファイル | 内容 |
 | --- | --- |
-| `WebFrameBridge-v<version>-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
-| `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
-| `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録、同梱yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
-| `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` に入っているコピーレフトのPythonパッケージのソース |
+| `WebFrameBridge-v1.2.0-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
+| `WebFrameBridge-v1.2.0-windows-x64-ndi.zip` | NDI runtime 6.4.0.2 同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
+| `WebFrameBridge-v1.2.0-lgpl-runtime-source.zip` | Windows版に同梱しているFFmpeg / libmpvのソースとビルド記録、yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
+| `WebFrameBridge-v1.2.0-third-party-source.zip` | Windows版に同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` 内のコピーレフトなパッケージのソース |
 
-macOS版の公開ZIPは `scripts/package-public-release-macos.py` で作ります（[ビルドと依存関係](docs/build.md#macos) 参照）。Releaseに含まれている場合のファイル名は次のとおりです。
+### macOS（Apple Silicon、macOS 27.2以降）
 
 | ファイル | 内容 |
 | --- | --- |
-| `WebFrameBridge-v<version>-macos-arm64.zip` | macOS標準版。NDI runtimeは含みません。Appleの公証は受けていないため、初回は同梱の `START_HERE.txt` の手順で開いてください |
-| `WebFrameBridge-v<version>-macos-arm64-ndi.zip` | macOSのNDI runtime同梱版。同梱のNDI runtimeにはNDI SDK License Agreementが適用されます |
-| `WebFrameBridge-v<version>-macos-lgpl-runtime-source.zip` | macOS版に同梱しているFFmpeg / libmpv、yt-dlp、Syphonのソースとビルド記録 |
-| `WebFrameBridge-v<version>-macos-third-party-source.zip` | macOS版に同梱しているQtとHomebrew由来のコピーレフトなライブラリ、Node.js、yt-dlpに入っているコピーレフトのPythonパッケージのソース |
+| `WebFrameBridge-v1.2.0-macos-arm64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
+| `WebFrameBridge-v1.2.0-macos-arm64-ndi.zip` | NDI runtime 6.4.0.2 同梱版。同梱のNDI runtimeにはNDI SDK License Agreementが適用されます |
+| `WebFrameBridge-v1.2.0-macos-lgpl-runtime-source.zip` | macOS版に同梱しているFFmpeg / libmpv、yt-dlp、Syphonのソースとビルド記録 |
+| `WebFrameBridge-v1.2.0-macos-third-party-source.zip` | macOS版に同梱しているQt、Homebrew由来のライブラリ、Node.js、`yt-dlp_macos` 内のコピーレフトなパッケージのソース |
+
+macOS版はAppleの公証（notarization）を受けていません。初回はZIP内の `START_HERE.txt` の手順で開いてください。Intel Macと、27.2より前のmacOSでは動きません。
 
 NDI runtimeのバージョンと場所は、アプリの `Tools` → `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
 
-YouTubeが再生できなくなった場合は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のNode.jsも同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
+YouTubeが再生できなくなった場合は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式のyt-dlp（Windowsは `yt-dlp.exe`、macOSは `yt-dlp_macos`）はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のNode.jsも同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
 
 ## 利用上の注意
 
@@ -46,7 +50,9 @@ WebFrameBridgeは、利用者が正当にアクセスでき、使用する権利
 
 ## すぐ試す
 
-公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。アプリ本体は `app\WebFrameBridge.exe` で、標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
+Windowsの公開ZIPを使う場合は、ZIPを必ず展開してから `Start-WebFrameBridge.cmd` を起動してください。ZIPビューアの中から直接 `WebFrameBridge.exe` を起動すると、同梱DLLが見つからず何も起こらないことがあります。アプリ本体は `app\WebFrameBridge.exe` で、標準ZIPには `app\Qt6Core.dll` などのQt runtimeと `app\platforms\qwindows.dll` を同梱します。
+
+macOSの公開ZIPを使う場合は、展開した `WebFrameBridge.app` を「アプリケーション」フォルダなどに移してから起動してください。
 
 実SDK入りのNDI/Spout2出力を確認する場合:
 
