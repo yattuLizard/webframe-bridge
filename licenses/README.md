@@ -12,6 +12,7 @@ This directory is intended to be included with WebFrameBridge public release pac
 | `GCC-Runtime-Library-Exception-3.1.txt` | GCC runtime libraries |
 | `MinGW-w64-runtime.txt` | MinGW-w64 runtime notice |
 | `Spout2-BSD-2-Clause.txt` | Spout2 runtime |
+| `deno/LICENSE.md` | `app/deno/deno.exe` (added to release packages by the package script) |
 | `Mesa-MIT.txt` | `opengl32sw.dll` (Mesa llvmpipe software OpenGL) |
 | `Unlicense.txt` | yt-dlp / youtube-dl source code |
 | `yt-dlp/THIRD_PARTY_LICENSES.txt` | Components bundled inside the official `yt-dlp.exe` (added to release packages by the package script) |

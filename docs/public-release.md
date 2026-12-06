@@ -3,14 +3,14 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.1.5`（libmpv にビルド環境のパスが入らないように再ビルド）
+- 次回 Release: `v1.1.6`（YouTube 用に Deno を同梱）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.1.5`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.1.6`）と書きます。
 
 ## Release の流れ
 
 1. `CMakeLists.txt` の `project(... VERSION <version>)` を更新する
-2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する（[yt-dlp](#yt-dlp) 参照）
+2. 同梱する `yt-dlp.exe` を最新版にし、同じバージョンのソースとライセンス一覧を取得する。あわせて `scripts/fetch-deno-windows.ps1` で最新の Deno を取得する（[yt-dlp](#yt-dlp) 参照）
 3. `build-release` をビルドし、テストを通す（[Release 前チェック](#release-前チェック) 参照）
 4. 標準 ZIP、LGPL runtime source ZIP、third-party source ZIP、必要なら NDI 同梱 ZIP を作る（[Package commands](#package-commands) 参照）
 5. ZIP の中身を確認する
@@ -37,6 +37,7 @@
    - 同梱している Qt モジュール（qtbase、qtmultimedia、qtsvg、qttranslations）のソースを含める。Qt の LGPL は、改変していなくても対応する完全なソースの提供を求めている
    - Qt の MinGW ツールチェーン由来の GCC runtime（GCC 13.1.0、MinGW-builds のスクリプトとパッチ、mingw-w64）と、MSYS2 由来の GCC runtime のソースを含める
    - `yt-dlp.exe` に入っているコピーレフトの Python パッケージ（mutagen、certifi）のソースを含める
+   - 同梱している Deno のソース（`deno_src.tar.gz`）を含める
    - すべてのダウンロードは署名か公開されているチェックサムで検証し、ZIP 内の `SOURCES.md` に対応関係と SHA-256 を書く
 
 NDI の再配布条件を確認できない場合、Release には標準 ZIP と 2 つの source ZIP だけを含めます。
@@ -100,7 +101,7 @@ Package script は MSYS2 の pacman データベースから、同梱した各 D
 - `package-verification.json` の `msys2_packages` と、各依存 DLL の `msys2_package` / `msys2_version` に記録する
 - ライセンスに LGPL / GPL を含むパッケージ（GCC runtime を除く）のソースパッケージを `third_party_build\msys2-sources` にキャッシュし、source ZIP の `msys2-sources/` に入れる。キャッシュにない場合は `https://repo.msys2.org/mingw/sources/` から取得する
 
-GCC runtime（`libstdc++-6.dll`、`libgcc_s_seh-1.dll`）は GCC Runtime Library Exception の対象のため、ソースパッケージは同梱せず URL だけを記載します。
+GCC runtime（`libstdc++-6.dll`、`libgcc_s_seh-1.dll`）の MSYS2 ソースパッケージは、runtime source ZIP ではなく third-party source ZIP の `gcc-msys2/` に入れます（約 100MB と大きいため）。
 
 LGPL runtime を作り直していない場合、source ZIP の中身は前回 Release と同じでかまいません。ただし asset は今回の `<version>` の名前で作り直します。
 
@@ -122,12 +123,21 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 - `package-verification.json` の `yt_dlp` に、同梱した yt-dlp のバージョン、ライセンス、ソース tarball とライセンス一覧の SHA-256 が記録される。同梱した yt-dlp のバージョンは Release note にも書く
 - 利用者は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱 yt-dlp を更新できる
 
+### Deno（yt-dlp 用の JavaScript 実行環境）
+
+現在の yt-dlp は、YouTube の JavaScript の課題を解くために JavaScript 実行環境を必要とします。実行環境がない PC では、多くの形式が取得できず、再生が `HTTP 403` で失敗します。そのため公式の Deno（MIT）を `app/deno/deno.exe` に同梱し、アプリは yt-dlp を起動するときに `--js-runtimes deno:<パス>` で渡します。
+
+- `scripts/fetch-deno-windows.ps1` は最新の Deno を `.deps\deno\` に取得し、公式の SHA-256 と照合する。ライセンスと SHA-256 一覧は `.deps\deno\source\<version>\` に保存する
+- Package script は `deno.exe` を公式の SHA-256 と照合してから同梱し、`licenses/deno/LICENSE.md` を入れ、`package-verification.json` の `deno` に記録する
+- third-party source ZIP の `deno/` に、同じバージョンの Deno ソース（`deno_src.tar.gz`）を入れる
+- 動作確認は、開発用の Deno が PATH にない状態（例: PATH を Windows 標準のフォルダだけにする）で行う
+
 ## Package commands
 
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.1.5"
+$Version = "1.1.6"
 ```
 
 標準版と LGPL runtime source:
@@ -221,7 +231,7 @@ ZIP 作成後に次を確認します。
 - LGPL runtime source ZIP と third-party source ZIP を Release asset として同時に置く
 - 公開テキストにローカル絶対パスやユーザー名が残っていない。Package script は、ユーザープロファイルのパスと、Git で管理しない `.release-forbidden-strings.txt`（1 行に 1 つ）または環境変数 `FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS`（`;` 区切り）に書いた文字列が、staging と source ZIP のどのファイルにも含まれていないことを検査する。テキストファイルではリポジトリの場所も検査する。禁止文字列そのものは、リポジトリにコミットしない
 - `package-verification.json` の `files` に、最終的に ZIP に入るすべてのファイルの SHA-256 が記録されている
-- 展開した ZIP から起動し、YouTube URL を読み込んで再生できる
+- 展開した ZIP から、開発用ツールが PATH にない状態で起動し、YouTube URL を読み込んで再生できる
 
 ## Release note に書くこと
 

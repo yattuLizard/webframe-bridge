@@ -26,6 +26,8 @@ param(
     [string]$YtDlpPath = "",
     [string]$YtDlpSourceRoot = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\yt-dlp\source"),
     [switch]$SkipYtDlp,
+    [string]$DenoPath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\deno\deno.exe"),
+    [string]$DenoSourceRoot = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\deno\source"),
     [string]$Msys2SourceCacheDir = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\msys2-sources"),
     [string]$Spout2RuntimeDir = "",
     [string]$Spout2LibraryPath = "",
@@ -495,6 +497,57 @@ function Test-Msys2SourceSignature {
         throw "MSYS2 source package signature could not be verified: $(Split-Path -Leaf $PackagePath)"
     }
     return ($validSig[0] -replace '^\[GNUPG:\] VALIDSIG ([0-9A-F]+).*$', '$1')
+}
+
+function Copy-DenoRuntime {
+    param(
+        [Parameter(Mandatory = $true)][string]$DestinationAppDir,
+        [Parameter(Mandatory = $true)][string]$DestinationLicenseRoot
+    )
+
+    # yt-dlp needs a JavaScript runtime to solve YouTube's challenges; without one
+    # most YouTube formats fail with HTTP 403. The app passes the bundled Deno to
+    # yt-dlp with --js-runtimes.
+    if ($SkipYtDlp) {
+        return [ordered]@{ included = $false; reason = "Skipped together with yt-dlp." }
+    }
+    $denoFull = Resolve-FullPath $DenoPath
+    if (-not (Test-Path -LiteralPath $denoFull)) {
+        throw "deno.exe was not found: $denoFull. Run scripts/fetch-deno-windows.ps1."
+    }
+    $versionLine = (Invoke-NativeText -FilePath $denoFull -Arguments @("--version")) -split "`n" | Select-Object -First 1
+    if ($versionLine -notmatch '^deno (\d+\.\d+\.\d+)') {
+        throw "Could not read the Deno version from $denoFull."
+    }
+    $version = $Matches[1]
+    $sourceDir = Join-Path (Resolve-FullPath $DenoSourceRoot) $version
+    $sumPath = Join-Path $sourceDir "deno-x86_64-pc-windows-msvc.sha256sum"
+    $licensePath = Join-Path $sourceDir "LICENSE.md"
+    foreach ($required in @($sumPath, $licensePath)) {
+        if (-not (Test-Path -LiteralPath $required)) {
+            throw "Deno $version redistribution file was not found: $(Split-Path -Leaf $required). Run scripts/fetch-deno-windows.ps1 -Version $version."
+        }
+    }
+    $published = [regex]::Match((Get-Content -LiteralPath $sumPath -Raw), '\b([0-9a-fA-F]{64})\b').Groups[1].Value.ToLowerInvariant()
+    if ($published -ne (Get-FileSha256 $denoFull)) {
+        throw "deno.exe does not match the official SHA-256 of Deno $version."
+    }
+
+    $targetDir = Join-Path $DestinationAppDir "deno"
+    New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+    Copy-Item -LiteralPath $denoFull -Destination (Join-Path $targetDir "deno.exe") -Force
+    $licenseDir = Join-Path $DestinationLicenseRoot "deno"
+    New-Item -ItemType Directory -Force -Path $licenseDir | Out-Null
+    Copy-Item -LiteralPath $licensePath -Destination (Join-Path $licenseDir "LICENSE.md") -Force
+
+    return [ordered]@{
+        included = $true
+        version = $version
+        license = "MIT (see licenses/deno/LICENSE.md); the matching Deno source archive is in the third-party source ZIP"
+        path = "app/deno/deno.exe"
+        sha256 = Get-FileSha256 (Join-Path $targetDir "deno.exe")
+        matches_official_sha256 = $true
+    }
 }
 
 function Copy-YtDlpLicenseMaterial {
@@ -1813,6 +1866,7 @@ Copy-Item -LiteralPath (Join-Path $repoRoot "licenses") -Destination (Join-Path 
 $publicManifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $stagingDir "runtime-manifest.json") -Encoding UTF8
 $msys2Licenses = Copy-Msys2LicenseDirectories -SearchDirs $runtimeDependencySearchDirs -DestinationRoot (Join-Path $stagingDir "licenses")
 Copy-YtDlpLicenseMaterial -YtDlpInfo $ytDlpPackageInfo -DestinationLicenseRoot (Join-Path $stagingDir "licenses")
+$denoPackageInfo = Copy-DenoRuntime -DestinationAppDir $appDir -DestinationLicenseRoot (Join-Path $stagingDir "licenses")
 $msys2Root = Get-Msys2RootForDependencies -SearchDirs $runtimeDependencySearchDirs
 $msys2Packages = @(Get-Msys2BundledPackages -Dependencies (@($ffmpegDependencies) + @($mpvDependencies)) -Msys2Root $msys2Root)
 Write-Msys2PackageList -Packages $msys2Packages -Path (Join-Path $stagingDir "licenses\MSYS2-MinGW64\BUNDLED-PACKAGES.txt")
@@ -1860,6 +1914,7 @@ $verification = [ordered]@{
     msys2_mingw64_licenses = $msys2Licenses
     msys2_packages = $msys2Packages
     yt_dlp = $ytDlpPackageInfo
+    deno = $denoPackageInfo
     spout2_runtime = $spout2PackageInfo
     ndi_runtime = $ndiPackageInfo
     launchers = @(

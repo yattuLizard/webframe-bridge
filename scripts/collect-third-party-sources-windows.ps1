@@ -9,6 +9,8 @@ the release packages ship but that are not built by WebFrameBridge itself:
   libwinpthread) together with the MinGW-builds scripts and patches
 - GCC runtime libraries from MSYS2 used by the FFmpeg/libmpv dependency set
 - copyleft Python packages inside the official yt-dlp.exe
+- the Deno source archive for the bundled deno.exe (it contains V8 and
+  third-party crates, some under MPL-2.0)
 
 Every download is verified (signature or published checksum) before it is
 included, and SOURCES.md in the ZIP lists what each archive corresponds to.
@@ -25,6 +27,7 @@ param(
     [string]$CacheDir = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\third-party-sources"),
     [string]$Msys2Root = $(Join-Path (Split-Path -Parent $PSScriptRoot) "third_party_build\tools\msys64"),
     [string]$YtDlpPath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\yt-dlp\yt-dlp.exe"),
+    [string]$DenoPath = $(Join-Path (Split-Path -Parent $PSScriptRoot) ".deps\deno\deno.exe"),
     [string]$QtVersion = "6.8.3",
     [string[]]$QtModules = @("qtbase", "qtmultimedia", "qtsvg", "qttranslations"),
     # MinGW-builds script revision used for the Qt 6.8 MinGW 13.1.0 toolchain
@@ -195,6 +198,7 @@ foreach ($package in @(
     @{ name = "certifi"; license = "MPL-2.0" }
 )) {
     if (-not $libraries.ContainsKey($package.name)) {
+        Write-Warning "$($package.name) is not listed among the libraries bundled in yt-dlp.exe; no source is added for it. Check the yt-dlp release notes if this is unexpected."
         continue
     }
     $version = $libraries[$package.name]
@@ -209,6 +213,19 @@ foreach ($package in @(
     }
     Add-Entry -Group "yt-dlp-components" -Path $path -Url $sdist.url -Verification "SHA-256 published by PyPI" `
         -CorrespondsTo "$($package.name) $version ($($package.license)) bundled inside app/yt-dlp/yt-dlp.exe"
+}
+
+# --- Deno (JavaScript runtime used by yt-dlp) ---------------------------------------
+if (Test-Path -LiteralPath $DenoPath) {
+    $denoVersionLine = (& $DenoPath --version | Select-Object -First 1)
+    if ($denoVersionLine -notmatch '^deno (\d+\.\d+\.\d+)') {
+        throw "Could not read the Deno version from $DenoPath."
+    }
+    $denoVersion = $Matches[1]
+    $denoSourceUrl = "https://github.com/denoland/deno/releases/download/v$denoVersion/deno_src.tar.gz"
+    $denoSource = Save-Cached -Url $denoSourceUrl -FileName "deno_src-$denoVersion.tar.gz"
+    Add-Entry -Group "deno" -Path $denoSource -Url $denoSourceUrl -Verification "Official Deno v$denoVersion release asset (HTTPS); the bundled deno.exe is verified against the published SHA-256 by the package script" `
+        -CorrespondsTo "app/deno/deno.exe (Deno $denoVersion, MIT; includes V8 and other third-party components)"
 }
 
 # --- assemble the ZIP -------------------------------------------------------------
@@ -237,6 +254,31 @@ try {
         $lines.Add("| ``$($entry.file)`` | $($entry.corresponds_to) | $($entry.verification) | ``$($entry.sha256)`` | <$($entry.url)> |")
     }
     $lines | Set-Content -LiteralPath (Join-Path $staging "SOURCES.md") -Encoding UTF8
+
+    # The archives are upstream releases; check the files this script writes or
+    # copies as plain files for local machine strings before publishing them.
+    $forbidden = New-Object System.Collections.Generic.List[string]
+    foreach ($path in @($env:USERPROFILE, $repoRoot, (Split-Path -Parent $repoRoot))) {
+        if ($path) {
+            $full = [System.IO.Path]::GetFullPath($path).TrimEnd("\")
+            $forbidden.Add($full)
+            $forbidden.Add($full.Replace("\", "/"))
+            $forbidden.Add("/" + $full.Substring(0, 1).ToLowerInvariant() + $full.Substring(2).Replace("\", "/"))
+        }
+    }
+    $extraFile = Join-Path $repoRoot ".release-forbidden-strings.txt"
+    if (Test-Path -LiteralPath $extraFile) {
+        Get-Content -LiteralPath $extraFile -Encoding UTF8 | ForEach-Object { $_.Trim() } |
+            Where-Object { $_.Length -ge 3 -and -not $_.StartsWith("#") } | ForEach-Object { $forbidden.Add($_) }
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $staging -Recurse -File | Where-Object { $_.Extension -in @(".md", ".txt") }) {
+        $text = [System.IO.File]::ReadAllText($file.FullName)
+        foreach ($value in $forbidden) {
+            if ($text.IndexOf($value, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                throw "A local machine string was found in $($file.Name)."
+            }
+        }
+    }
 
     $zipPath = Join-Path $outputFull ($PackageName + ".zip")
     if (Test-Path -LiteralPath $zipPath) {

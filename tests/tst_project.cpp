@@ -271,6 +271,26 @@ private slots:
         QVERIFY(arguments.contains(QStringLiteral("--extractor-args")));
         QVERIFY(youtubeErrorLooksRetryableNoCookie(QStringLiteral("Sign in to confirm you're not a bot.")));
 
+        // A bundled Deno is passed to yt-dlp so YouTube's JavaScript challenges can be solved.
+        const QByteArray previousDeno = qgetenv("FRAMEBRIDGE_DENO");
+        QTemporaryDir denoDir;
+        QVERIFY(denoDir.isValid());
+        QFile denoFile(denoDir.filePath(QStringLiteral("deno.exe")));
+        QVERIFY(denoFile.open(QIODevice::WriteOnly));
+        denoFile.close();
+        qputenv("FRAMEBRIDGE_DENO", QDir::toNativeSeparators(denoFile.fileName()).toLocal8Bit());
+        const QString denoPath = QDir::toNativeSeparators(QFileInfo(denoFile.fileName()).absoluteFilePath());
+        QCOMPARE(youtubeJsRuntimeExecutable(), denoPath);
+        const QStringList withDeno = youtubeNoCookieArguments(attempts.first());
+        QVERIFY(withDeno.contains(QStringLiteral("--js-runtimes")));
+        QVERIFY(withDeno.contains(QStringLiteral("deno:%1").arg(denoPath)));
+        QVERIFY(youtubeNoCookieMpvRawOptions(attempts.first()).contains(QStringLiteral("js-runtimes=deno:%1").arg(denoPath)));
+        if (previousDeno.isNull()) {
+            qunsetenv("FRAMEBRIDGE_DENO");
+        } else {
+            qputenv("FRAMEBRIDGE_DENO", previousDeno);
+        }
+
         const QStringList mpvRawOptions = youtubeNoCookieMpvRawOptions(attempts.first());
         QVERIFY(mpvRawOptions.contains(QStringLiteral("no-cookies=")));
         QVERIFY(mpvRawOptions.contains(QStringLiteral("no-cookies-from-browser=")));
@@ -441,6 +461,7 @@ private slots:
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-ImportedDllDependencies")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpRuntime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Copy-YtDlpLicenseMaterial")));
+        QVERIFY(packageScriptText.contains(QStringLiteral("Copy-DenoRuntime")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2BundledPackages")));
         QVERIFY(packageScriptText.contains(QStringLiteral("Get-Msys2SourcePackages")));
         QVERIFY(packageScriptText.contains(QStringLiteral("BUNDLED-PACKAGES.txt")));

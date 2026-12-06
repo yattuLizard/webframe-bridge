@@ -1,5 +1,7 @@
 #include "framebridge/FfmpegPlaybackController.h"
 
+#include "framebridge/YoutubeResolverOptions.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -401,8 +403,9 @@ void FfmpegPlaybackController::startDurationProbe()
                   << QStringLiteral("--print")
                   << QStringLiteral("duration")
                   << QStringLiteral("--extractor-args")
-                  << youtubeExtractorArgs()
-                  << m_options.url;
+                  << youtubeExtractorArgs();
+        arguments += youtubeJsRuntimeArguments();
+        arguments << m_options.url;
     } else {
         program = resolveFfmpegExecutable();
         if (program.isEmpty()) {

@@ -1,8 +1,47 @@
 #include "framebridge/YoutubeResolverOptions.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QProcessEnvironment>
 
 namespace framebridge {
+
+QString youtubeJsRuntimeExecutable()
+{
+#if defined(Q_OS_WIN)
+    const QString denoName = QStringLiteral("deno.exe");
+#else
+    const QString denoName = QStringLiteral("deno");
+#endif
+    QStringList candidates;
+    const QString configured = qEnvironmentVariable("FRAMEBRIDGE_DENO").trimmed();
+    if (!configured.isEmpty()) {
+        candidates.append(configured);
+    }
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    candidates.append(appDir.filePath(QStringLiteral("deno/") + denoName));
+    candidates.append(appDir.filePath(QStringLiteral("../.deps/deno/") + denoName));
+
+    for (const QString& candidate : candidates) {
+        const QFileInfo info(candidate);
+        if (info.isAbsolute() && info.exists() && info.isFile()) {
+            return QDir::toNativeSeparators(info.absoluteFilePath());
+        }
+    }
+    return QString();
+}
+
+QStringList youtubeJsRuntimeArguments()
+{
+    // yt-dlp needs a JavaScript runtime to solve YouTube's challenges. Point it at
+    // the bundled Deno; without one, yt-dlp falls back to a Deno found on PATH.
+    const QString deno = youtubeJsRuntimeExecutable();
+    if (deno.isEmpty()) {
+        return {};
+    }
+    return { QStringLiteral("--js-runtimes"), QStringLiteral("deno:%1").arg(deno) };
+}
 
 QStringList youtubeExtractorArgAttempts()
 {
@@ -38,12 +77,14 @@ QStringList youtubeNoCookieArguments(const QString& extractorArgs)
         ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
         : extractorArgs.trimmed();
 
-    return {
+    QStringList arguments {
         QStringLiteral("--no-cookies"),
         QStringLiteral("--no-cookies-from-browser"),
         QStringLiteral("--extractor-args"),
         effectiveExtractorArgs,
     };
+    arguments += youtubeJsRuntimeArguments();
+    return arguments;
 }
 
 QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs)
@@ -52,11 +93,16 @@ QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs)
         ? QStringLiteral("youtube:player_client=android_vr,web_embedded,tv")
         : extractorArgs.trimmed();
 
-    return {
+    QStringList options {
         QStringLiteral("no-cookies="),
         QStringLiteral("no-cookies-from-browser="),
         QStringLiteral("extractor-args=%1").arg(effectiveExtractorArgs),
     };
+    const QString deno = youtubeJsRuntimeExecutable();
+    if (!deno.isEmpty()) {
+        options.append(QStringLiteral("js-runtimes=deno:%1").arg(deno));
+    }
+    return options;
 }
 
 QString youtubeNoCookieTroubleshootingHint(const QString& details)

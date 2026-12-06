@@ -300,8 +300,9 @@ void FfmpegThumbnailer::startYoutubeResolver()
               << youtubeMpvFormatSelector()
               << QStringLiteral("--get-url")
               << QStringLiteral("--extractor-args")
-              << currentExtractorArgs(m_youtubeExtractorArgAttempts, m_youtubeExtractorArgIndex)
-              << m_url;
+              << currentExtractorArgs(m_youtubeExtractorArgAttempts, m_youtubeExtractorArgIndex);
+    arguments += youtubeJsRuntimeArguments();
+    arguments << m_url;
 
     m_stage = Stage::YoutubeResolver;
     startProcess(program, arguments, 12000);

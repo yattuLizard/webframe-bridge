@@ -62,6 +62,13 @@ If you cannot obtain the corresponding source for the bundled `yt-dlp.exe` from 
 
 The application's `Tools` > `Check yt-dlp Updates...` menu runs yt-dlp's own updater, which replaces `yt-dlp.exe` with a newer official release downloaded from the yt-dlp project. The license and source information for that newer executable is published by the yt-dlp project with that release.
 
+## Deno
+
+- Standard package use: `app/deno/deno.exe`, the official Deno release, which yt-dlp runs as a separate process to solve YouTube's JavaScript challenges
+- License: MIT (`licenses/deno/LICENSE.md`). Deno contains V8 and third-party Rust crates under their own licenses
+- Corresponding source: `deno/deno_src-<version>.tar.gz` in the third-party source ZIP, the official source archive of the bundled Deno release
+- Upstream source: <https://github.com/denoland/deno>
+
 ## Spout2
 
 - Standard package use: Windows runtime for Spout2 output

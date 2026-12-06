@@ -6,6 +6,10 @@
 namespace framebridge {
 
 QStringList youtubeExtractorArgAttempts();
+// Bundled Deno that yt-dlp uses to solve YouTube's JavaScript challenges
+// (FRAMEBRIDGE_DENO, app/deno/deno.exe, or ../.deps/deno/deno.exe), or empty.
+QString youtubeJsRuntimeExecutable();
+QStringList youtubeJsRuntimeArguments();
 QString youtubeMpvFormatSelector();
 QStringList youtubeNoCookieArguments(const QString& extractorArgs);
 QStringList youtubeNoCookieMpvRawOptions(const QString& extractorArgs);
