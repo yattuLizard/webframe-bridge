@@ -157,6 +157,13 @@ private:
     bool shouldSubmitExternalFrame();
     bool ensureOutputFramebuffer();
     void blitOutputFramebuffer(QOpenGLExtraFunctions* functions);
+    // Renders the current mpv frame into the output framebuffer and hands it to the
+    // NDI/Spout2/Syphon outputs. Requires the widget's GL context to be current.
+    bool renderOutputFrame(QOpenGLExtraFunctions* functions);
+    // True while the preview is not shown (for example when the window is
+    // minimized), so paintGL() is not called and outputs must be fed directly.
+    bool previewIsHidden() const;
+    void renderHiddenOutputFrame();
     void submitGpuFrame();
     void readbackOutputFramebuffer(QOpenGLExtraFunctions* functions);
     bool ensureReadbackBuffers(QOpenGLExtraFunctions* functions, int width, int height);

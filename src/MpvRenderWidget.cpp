@@ -17,6 +17,7 @@
 #include <QSurfaceFormat>
 #include <QUrl>
 #include <QVector>
+#include <QWindow>
 
 #include <algorithm>
 #include <cmath>
@@ -561,9 +562,17 @@ void MpvRenderWidget::paintGL()
         return;
     }
 
-    if (!functions || !ensureRenderContext() || !ensureOutputFramebuffer()) {
+    if (!renderOutputFrame(functions)) {
         clearDefaultFramebuffer();
         return;
+    }
+    blitOutputFramebuffer(functions);
+}
+
+bool MpvRenderWidget::renderOutputFrame(QOpenGLExtraFunctions* functions)
+{
+    if (!functions || !ensureRenderContext() || !ensureOutputFramebuffer()) {
+        return false;
     }
 
     m_mpvRenderContextUpdate(m_renderContext);
@@ -583,7 +592,6 @@ void MpvRenderWidget::paintGL()
     m_mpvRenderContextRender(m_renderContext, params);
     m_outputFbo->release();
 
-    blitOutputFramebuffer(functions);
     if ((m_gpuFrameOutputEnabled || m_readbackOutputEnabled) && shouldSubmitExternalFrame()) {
         if (m_gpuFrameOutputEnabled) {
             submitGpuFrame();
@@ -592,6 +600,30 @@ void MpvRenderWidget::paintGL()
             readbackOutputFramebuffer(functions);
         }
     }
+    return true;
+}
+
+bool MpvRenderWidget::previewIsHidden() const
+{
+    const QWidget* topLevel = window();
+    if (!isVisible() || !topLevel || topLevel->isMinimized()) {
+        return true;
+    }
+    const QWindow* handle = topLevel->windowHandle();
+    return handle && !handle->isExposed();
+}
+
+void MpvRenderWidget::renderHiddenOutputFrame()
+{
+    // Qt does not call paintGL() while the window is minimized or otherwise not
+    // exposed, which used to freeze NDI/Spout2/Syphon. Render the output frame
+    // directly with the widget's context instead; the preview itself is skipped.
+    if (!m_glInitialized || !context() || !(m_gpuFrameOutputEnabled || m_readbackOutputEnabled)) {
+        return;
+    }
+    makeCurrent();
+    renderOutputFrame(context()->extraFunctions());
+    doneCurrent();
 }
 
 bool MpvRenderWidget::ensureMpvHandle()
@@ -1272,7 +1304,11 @@ void MpvRenderWidget::onMpvRenderUpdate(void* context)
     QMetaObject::invokeMethod(widget, [widget]() {
         if (widget->m_renderContext
             && (widget->m_mpvRenderContextUpdate(widget->m_renderContext) & mpvRenderUpdateFrame) != 0) {
-            widget->update();
+            if (widget->previewIsHidden()) {
+                widget->renderHiddenOutputFrame();
+            } else {
+                widget->update();
+            }
         }
     }, Qt::QueuedConnection);
 }
