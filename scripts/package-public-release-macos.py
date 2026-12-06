@@ -20,8 +20,8 @@ The app is signed ad hoc. Notarization needs a Developer ID and is not done here
 
 Usage:
   scripts/package-public-release-macos.py --build-dir build-mac \\
-      --package-name WebFrameBridge-v1.2.0-macos-arm64 \\
-      --source-package-name WebFrameBridge-v1.2.0-macos-lgpl-runtime-source
+      --package-name WebFrameBridge-v1.2.1-macos-arm64 \\
+      --source-package-name WebFrameBridge-v1.2.1-macos-lgpl-runtime-source
 """
 
 from __future__ import annotations

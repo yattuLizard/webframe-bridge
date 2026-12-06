@@ -3,9 +3,9 @@
 この文書は WebFrameBridge を公開 Release として配布する前に満たすライセンス上の条件と、配布の手順をまとめたものです。法的助言ではありません。公開前の実務チェックとして、各プロジェクトの公式ライセンス文書と生成された manifest / verification を必ず確認してください。
 
 - 公開リポジトリ: <https://github.com/yattuLizard/webframe-bridge>
-- 次回 Release: `v1.2.0`（macOS 版と Syphon 出力を追加）
+- 次回 Release: `v1.2.1`（YouTube の再生で HTTP 403 が出たときに yt-dlp の別のクライアントで読み込み直す）
 
-以下では Release ごとのバージョンを `<version>`（例: `1.2.0`）と書きます。
+以下では Release ごとのバージョンを `<version>`（例: `1.2.1`）と書きます。
 
 ## Release の流れ
 
@@ -141,7 +141,7 @@ Deno ではなく Node.js を使うのは、Node.js の公式配布物に、Node
 先にバージョンを変数へ入れておきます。
 
 ```powershell
-$Version = "1.2.0"
+$Version = "1.2.1"
 ```
 
 標準版と LGPL runtime source:

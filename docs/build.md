@@ -73,20 +73,20 @@ WebFrameBridge は実行時に NDI runtime の `Processing.NDI.Lib.x64.dll` を�
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v1.2.0-windows-x64 `
-  -SourcePackageName WebFrameBridge-v1.2.0-lgpl-runtime-source
+  -PackageName WebFrameBridge-v1.2.1-windows-x64 `
+  -SourcePackageName WebFrameBridge-v1.2.1-lgpl-runtime-source
 
 .\scripts\collect-third-party-sources-windows.ps1 `
-  -PackageName WebFrameBridge-v1.2.0-third-party-source
+  -PackageName WebFrameBridge-v1.2.1-third-party-source
 ```
 
 `-YtDlpPath` を省略すると、yt-dlpとして `.deps\yt-dlp\yt-dlp.exe` を同梱します。事前に `--version` で最新か確認してください。`-YtDlpPath` を指定する場合は絶対パスで書いてください。
 
 主な成果物:
 
-- `dist/WebFrameBridge-v1.2.0-windows-x64.zip`
-- `dist/WebFrameBridge-v1.2.0-lgpl-runtime-source.zip`
-- `dist/WebFrameBridge-v1.2.0-third-party-source.zip`
+- `dist/WebFrameBridge-v1.2.1-windows-x64.zip`
+- `dist/WebFrameBridge-v1.2.1-lgpl-runtime-source.zip`
+- `dist/WebFrameBridge-v1.2.1-third-party-source.zip`
 
 `package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、Qt runtime、コピーしたDLL依存、Spout2、yt-dlp、Node.js、NDI同梱有無、SHA-256が記録されます。
 
@@ -97,7 +97,7 @@ NDI SDK/runtimeの再配布条件を確認し、アプリ内表示、README/docs
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
-  -PackageName WebFrameBridge-v1.2.0-windows-x64-ndi `
+  -PackageName WebFrameBridge-v1.2.1-windows-x64-ndi `
   -IncludeNdiRuntime `
   -NdiRuntimeDir "C:\Program Files\NDI\NDI 6 Runtime\v6" `
   -SkipSourceArchive
@@ -225,12 +225,12 @@ scripts/fetch-node-macos.sh
 ```bash
 scripts/package-public-release-macos.py \
   --build-dir build-mac \
-  --package-name WebFrameBridge-v1.2.0-macos-arm64 \
-  --source-package-name WebFrameBridge-v1.2.0-macos-lgpl-runtime-source
+  --package-name WebFrameBridge-v1.2.1-macos-arm64 \
+  --source-package-name WebFrameBridge-v1.2.1-macos-lgpl-runtime-source
 
 scripts/collect-third-party-sources-macos.py \
-  --package-dir dist/WebFrameBridge-v1.2.0-macos-arm64 \
-  --package-name WebFrameBridge-v1.2.0-macos-third-party-source
+  --package-dir dist/WebFrameBridge-v1.2.1-macos-arm64 \
+  --package-name WebFrameBridge-v1.2.1-macos-third-party-source
 ```
 
 package script は次を行います。
@@ -249,9 +249,9 @@ collect script は、同梱した Homebrew パッケージのうちコピーレ�
 
 主な成果物:
 
-- `dist/WebFrameBridge-v1.2.0-macos-arm64.zip`
-- `dist/WebFrameBridge-v1.2.0-macos-lgpl-runtime-source.zip`
-- `dist/WebFrameBridge-v1.2.0-macos-third-party-source.zip`
+- `dist/WebFrameBridge-v1.2.1-macos-arm64.zip`
+- `dist/WebFrameBridge-v1.2.1-macos-lgpl-runtime-source.zip`
+- `dist/WebFrameBridge-v1.2.1-macos-third-party-source.zip`
 
 ZIPの中身は `WebFrameBridge.app`、`START_HERE.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` です。公証していないため、初回は Finder で Control キーを押しながらクリックして「開く」を選ぶ必要があります。手順は `START_HERE.txt` に書いています。
 
@@ -262,7 +262,7 @@ Windows と同じく、NDI SDK の再配布条件を確認できた場合だけ�
 ```bash
 scripts/package-public-release-macos.py \
   --build-dir build-mac \
-  --package-name WebFrameBridge-v1.2.0-macos-arm64-ndi \
+  --package-name WebFrameBridge-v1.2.1-macos-arm64-ndi \
   --include-ndi-runtime \
   --ndi-runtime "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib" \
   --ndi-license-dir "/Library/NDI SDK for Apple" \

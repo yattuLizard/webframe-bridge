@@ -20,8 +20,8 @@ ZIP that the package script writes.
 
 Usage:
   scripts/collect-third-party-sources-macos.py \\
-      --package-dir dist/WebFrameBridge-v1.2.0-macos-arm64 \\
-      --package-name WebFrameBridge-v1.2.0-macos-third-party-source
+      --package-dir dist/WebFrameBridge-v1.2.1-macos-arm64 \\
+      --package-name WebFrameBridge-v1.2.1-macos-third-party-source
 """
 
 from __future__ import annotations
