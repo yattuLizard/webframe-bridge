@@ -11,6 +11,7 @@
         <file alias="GCC-Runtime-Library-Exception-3.1.txt">../licenses/GCC-Runtime-Library-Exception-3.1.txt</file>
         <file alias="MinGW-w64-runtime.txt">../licenses/MinGW-w64-runtime.txt</file>
         <file alias="Spout2-BSD-2-Clause.txt">../licenses/Spout2-BSD-2-Clause.txt</file>
+        <file alias="Syphon-BSD-3-Clause.txt">../licenses/Syphon-BSD-3-Clause.txt</file>
         <file alias="Unlicense.txt">../licenses/Unlicense.txt</file>
         <file alias="NDI-Runtime-Notice.txt">../licenses/NDI-Runtime-Notice.txt</file>
     </qresource>

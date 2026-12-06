@@ -54,6 +54,21 @@ configure flags such as `--enable-gpl`, `--enable-nonfree`, `--enable-libx264`,
 | NDI SDK headers | Compiled into `WebFrameBridge.exe` when it is built with NDI output support | The NDI SDK header files used to build WebFrameBridge are provided by Vizrt NDI AB under the MIT license (this applies to the header files only, not to the NDI SDK or runtime as a whole). Copyright (C) 2023-2026 Vizrt NDI AB. The MIT notice is reproduced in `licenses/NDI-Runtime-Notice.txt`. |
 | NDI runtime | Standard package: loaded dynamically when installed by the user. NDI-enabled package: `app/Processing.NDI.Lib.x64.dll` plus `licenses/NDI/NDI License Agreement.pdf` and `licenses/NDI/Processing.NDI.Lib.Licenses.txt`. | NDI is proprietary technology from Vizrt NDI AB. The bundled NDI runtime is distributed under the included NDI License Agreement, not under the WebFrameBridge Apache-2.0 license. WebFrameBridge keeps the NDI DLL in the application folder and does not install it into the system path. WebFrameBridge does not bundle NDI Tools; users can get NDI information and tools from <https://ndi.video/>. The terms that apply to the NDI components of any WebFrameBridge package are listed in `licenses/NDI-Runtime-Notice.txt`. |
 
+## macOS package
+
+The macOS public package (`WebFrameBridge-v<version>-macos-<arch>.zip`) is created by `scripts/package-public-release-macos.py`. It follows the same rules as the Windows package: FFmpeg and libmpv come only from the WebFrameBridge LGPL runtime build (`scripts/build-lgpl-runtimes-macos.sh`), the standard package does not include the NDI runtime, and the matching sources are published beside the binaries. Homebrew's own `ffmpeg` and `mpv` are not bundled, because Homebrew builds FFmpeg with `--enable-gpl` and links x264 and x265.
+
+| Component | Files / usage | License notice |
+| --- | --- | --- |
+| Qt 6 (Homebrew) | `WebFrameBridge.app/Contents/Frameworks/Qt*.framework` and the plugins deployed by `macdeployqt` | Used under the LGPLv3 option and dynamically linked. The Qt Multimedia FFmpeg backend is removed; Qt Multimedia uses its Darwin backend. License texts: `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt`. The Qt module sources are in the macOS third-party source ZIP. |
+| FFmpeg libraries and command-line tool | `Contents/Frameworks/libav*.dylib`, `libsw*.dylib`, and `Contents/MacOS/ffmpeg/ffmpeg` | The WebFrameBridge LGPL FFmpeg build, configured with `--disable-gpl --disable-nonfree --disable-autodetect`. License texts: `licenses/LGPL-2.1.txt`, `licenses/GPL-2.0.txt`, and `licenses/GPL-3.0.txt`. Source information is in `SOURCE_OFFER.md` and `runtime-manifest.json`. |
+| libmpv | `Contents/Frameworks/libmpv.2.dylib` | The WebFrameBridge LGPL runtime build, configured with `-Dgpl=false`. License texts: `licenses/LGPL-2.1.txt` and `licenses/GPL-2.0.txt`. |
+| Homebrew runtime dependencies | Libraries copied into `Contents/Frameworks/` for libmpv and Qt, such as libass, libplacebo, LuaJIT, Little CMS, freetype, fribidi, harfbuzz, and their transitive dependencies | `licenses/Homebrew/BUNDLED-PACKAGES.txt` lists the Homebrew formula, version, license, and source URL of every bundled library, and `package-verification.json` records the same for each file with its SHA-256. The license files of each formula are copied to `licenses/Homebrew/<formula>/`. The package script refuses formulae whose license allows only GPL terms. The sources of the formulae under copyleft licenses are in the macOS third-party source ZIP. |
+| Syphon | `Contents/Frameworks/Syphon.framework`, built from the official Syphon-Framework sources at a pinned commit | BSD 3-Clause. Copyright 2010 bangnoise (Tom Butterworth) & vade (Anton Marini). License text: `licenses/Syphon-BSD-3-Clause.txt` and `licenses/Syphon/License.txt`. The source of the pinned commit is in the macOS LGPL runtime source ZIP. |
+| yt-dlp | `Contents/MacOS/yt-dlp/yt-dlp`, the official `yt-dlp_macos` executable | Distributed under **GPL-3.0-or-later** as a bundled executable, as on Windows. License texts: `licenses/GPL-3.0.txt`, `licenses/Unlicense.txt`, and `licenses/yt-dlp/THIRD_PARTY_LICENSES.txt`. |
+| Node.js | `Contents/MacOS/node/node`, the official Node.js macOS release, signed by the Node.js project | MIT and the bundled components listed in `licenses/node/LICENSE`. |
+| NDI runtime | Standard package: loaded dynamically from the user's NDI Tools or NDI runtime installation. NDI-enabled package: `Contents/Frameworks/libndi.dylib`, `licenses/NDI/NDI SDK License Agreement.pdf`, and `licenses/NDI/libndi_licenses.txt`. | Distributed under the NDI SDK License Agreement, not under the WebFrameBridge Apache-2.0 license. The bundled `libndi.dylib` is not modified and keeps its original signature. See `licenses/NDI-Runtime-Notice.txt`. |
+
 ## Qt third-party components
 
 Qt modules and plugins may contain additional third-party code. Qt publishes the corresponding third-party license information and SBOM for Qt releases. The standard package keeps Qt DLL and plugin names intact and uses dynamic linking so that users can replace LGPL-covered Qt libraries with compatible builds.
@@ -65,6 +80,6 @@ Qt license information:
 
 ## Trademarks
 
-Qt, FFmpeg, mpv, yt-dlp, Spout2, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.
+Qt, FFmpeg, mpv, yt-dlp, Spout2, Syphon, Homebrew, MinGW, Windows, macOS, Linux, OBS, and YouTube are trademarks or names of their respective owners. Their inclusion here is only to identify interoperability or bundled runtime components.
 
 NDI® is a registered trademark of Vizrt NDI AB.

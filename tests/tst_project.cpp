@@ -84,6 +84,31 @@ private slots:
         QCOMPARE(outputTypeToDisplayName(options.outputType), QStringLiteral("NDI + Spout2"));
     }
 
+    void commandLineParsesSyphonOutputs()
+    {
+        QString error;
+        const CommandLineParseResult result = parseCommandLine({
+            QStringLiteral("WebFrameBridge"),
+            QStringLiteral("--output"),
+            QStringLiteral("ndi-syphon"),
+        }, &error);
+
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+
+        AppOptions options = defaultAppOptions();
+        result.overrides.apply(options);
+
+        QCOMPARE(static_cast<int>(options.outputType), static_cast<int>(OutputType::NdiAndSyphon));
+        QCOMPARE(outputTypeToString(options.outputType), QStringLiteral("ndi-syphon"));
+        QCOMPARE(outputTypeToDisplayName(options.outputType), QStringLiteral("NDI + Syphon"));
+
+        QCOMPARE(outputTypeFromString(QStringLiteral(" Syphon ")).value_or(OutputType::Preview), OutputType::Syphon);
+        QCOMPARE(outputTypeFromString(QStringLiteral("syphon+ndi")).value_or(OutputType::Preview), OutputType::NdiAndSyphon);
+        QCOMPARE(outputTypeToDisplayName(OutputType::Syphon), QStringLiteral("Syphon"));
+        // "both" and "all" keep meaning NDI + Spout2 for existing configurations.
+        QCOMPARE(outputTypeFromString(QStringLiteral("both")).value_or(OutputType::Preview), OutputType::NdiAndSpout);
+    }
+
     void commandLineRejectsInvalidOutput()
     {
         QString error;
@@ -392,6 +417,35 @@ private slots:
         QVERIFY(ndiRuntimeDownloadUrl().startsWith(QStringLiteral("http://ndi.link/NDIRedistV6")));
     }
 
+    void ndiRuntimeVersionIsReadFromEmbeddedVersionString()
+    {
+#if defined(Q_OS_WIN)
+        QSKIP("Windows reads the NDI runtime version from the DLL version resource.");
+#else
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        QFile library(dir.filePath(QStringLiteral("libndi.dylib")));
+        QVERIFY(library.open(QIODevice::WriteOnly));
+        QByteArray contents(4096, '\x7f');
+        contents.append(QByteArrayLiteral("NDI SDK is not a version string"));
+        contents.append('\0');
+        contents.append(QByteArrayLiteral("NDI SDK APPLE 14:03:05 Nov 17 2026 6.4.0.2"));
+        contents.append('\0');
+        contents.append(QByteArray(512, '\0'));
+        library.write(contents);
+        library.close();
+        QCOMPARE(ndiRuntimeFileVersion(library.fileName()), QStringLiteral("6.4.0.2"));
+
+        QFile other(dir.filePath(QStringLiteral("other.dylib")));
+        QVERIFY(other.open(QIODevice::WriteOnly));
+        other.write(QByteArray(1024, 'x'));
+        other.close();
+        QVERIFY(ndiRuntimeFileVersion(other.fileName()).isEmpty());
+        QVERIFY(ndiRuntimeFileVersion(dir.filePath(QStringLiteral("missing.dylib"))).isEmpty());
+#endif
+    }
+
     void licenseResourcesAreEmbedded()
     {
         const QString applicationLicense = LicenseDialog::applicationLicenseText();
@@ -436,6 +490,14 @@ private slots:
 
         const QString spoutLicense = LicenseDialog::bundledLicenseText(QStringLiteral("Spout2-BSD-2-Clause.txt"));
         QVERIFY(spoutLicense.contains(QStringLiteral("BSD 2-Clause License")));
+
+        const QString syphonLicense = LicenseDialog::bundledLicenseText(QStringLiteral("Syphon-BSD-3-Clause.txt"));
+        QVERIFY(syphonLicense.contains(QStringLiteral("Syphon Framework License")));
+        QVERIFY(syphonLicense.contains(QStringLiteral("Neither the name of the Syphon Project")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("licenses/Syphon-BSD-3-Clause.txt")));
+        QVERIFY(thirdPartyNotices.contains(QStringLiteral("licenses/Homebrew/BUNDLED-PACKAGES.txt")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("macos-lgpl-runtime-source.zip")));
+        QVERIFY(sourceOffer.contains(QStringLiteral("homebrew-sources/")));
     }
 
     void publicReleasePolicyDocumentsLgplRuntimeGate()
@@ -552,6 +614,66 @@ private slots:
         QVERIFY(mainWindowText.contains(QStringLiteral("const bool shouldStartPlayback = m_options.autoplay")));
         QVERIFY(mainWindowText.contains(QStringLiteral("loadCurrentUrl(shouldStartPlayback)")));
         QVERIFY(!mainWindowText.contains(QStringLiteral("!m_options.url.isEmpty() && m_options.autoplay")));
+    }
+
+    void macosReleasePolicyDocumentsLgplRuntimeGate()
+    {
+        const auto readSource = [](const QString& relativePath) {
+            QFile file(QStringLiteral(FRAMEBRIDGE_SOURCE_DIR) + QLatin1Char('/') + relativePath);
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                return QString();
+            }
+            return QString::fromUtf8(file.readAll());
+        };
+
+        const QString policy = readSource(QStringLiteral("docs/public-release.md"));
+        QVERIFY(policy.contains(QStringLiteral("## macOS")));
+        QVERIFY(policy.contains(QStringLiteral("scripts/build-lgpl-runtimes-macos.sh")));
+        QVERIFY(policy.contains(QStringLiteral("scripts/collect-third-party-sources-macos.py")));
+        QVERIFY(policy.contains(QStringLiteral("licenses/Homebrew/BUNDLED-PACKAGES.txt")));
+        QVERIFY(policy.contains(QStringLiteral("libndi.dylib")));
+        QVERIFY(policy.contains(QStringLiteral("NSLocalNetworkUsageDescription")));
+
+        const QString buildDoc = readSource(QStringLiteral("docs/build.md"));
+        QVERIFY(buildDoc.contains(QStringLiteral("scripts/fetch-syphon-macos.sh")));
+        QVERIFY(buildDoc.contains(QStringLiteral("scripts/package-public-release-macos.py")));
+        QVERIFY(buildDoc.contains(QStringLiteral("-DFRAMEBRIDGE_WITH_SYPHON=ON")));
+
+        const QString runtimeScript = readSource(QStringLiteral("scripts/build-lgpl-runtimes-macos.sh"));
+        QVERIFY(runtimeScript.contains(QStringLiteral("--disable-gpl")));
+        QVERIFY(runtimeScript.contains(QStringLiteral("--disable-nonfree")));
+        QVERIFY(runtimeScript.contains(QStringLiteral("--disable-autodetect")));
+        QVERIFY(runtimeScript.contains(QStringLiteral("-Dgpl=false")));
+        QVERIFY(runtimeScript.contains(QStringLiteral("GNU Lesser General Public License")));
+        QVERIFY(runtimeScript.contains(QStringLiteral("runtime-manifest.json")));
+
+        const QString packageScript = readSource(QStringLiteral("scripts/package-public-release-macos.py"));
+        QVERIFY(packageScript.contains(QStringLiteral("def license_allows_redistribution")));
+        QVERIFY(packageScript.contains(QStringLiteral("def test_homebrew_licenses")));
+        QVERIFY(packageScript.contains(QStringLiteral("def parse_spdx_expression")));
+        QVERIFY(packageScript.contains(QStringLiteral("REVIEWED_HOMEBREW_LICENSES")));
+        QVERIFY(packageScript.contains(QStringLiteral("EXCLUDED_QT_PLUGINS")));
+        QVERIFY(packageScript.contains(QStringLiteral("virtualkeyboard")));
+        QVERIFY(packageScript.contains(QStringLiteral("def test_no_forbidden_dependencies")));
+        QVERIFY(packageScript.contains(QStringLiteral("def test_ffmpeg_alignment")));
+        QVERIFY(packageScript.contains(QStringLiteral("def test_no_forbidden_release_strings")));
+        QVERIFY(packageScript.contains(QStringLiteral(".release-forbidden-strings.txt")));
+        QVERIFY(packageScript.contains(QStringLiteral("BUNDLED-PACKAGES.txt")));
+        QVERIFY(packageScript.contains(QStringLiteral("libndi_licenses.txt")));
+        QVERIFY(packageScript.contains(QStringLiteral("--include-ndi-runtime")));
+
+        const QString sourceScript = readSource(QStringLiteral("scripts/collect-third-party-sources-macos.py"));
+        QVERIFY(sourceScript.contains(QStringLiteral("--build-from-source")));
+        QVERIFY(sourceScript.contains(QStringLiteral("mutagen")));
+        QVERIFY(sourceScript.contains(QStringLiteral("SHASUMS256.txt")));
+
+        const QString syphonScript = readSource(QStringLiteral("scripts/fetch-syphon-macos.sh"));
+        QVERIFY(syphonScript.contains(QStringLiteral("SYPHON_COMMIT=")));
+        QVERIFY(syphonScript.contains(QStringLiteral("License.txt")));
+
+        const QString plist = readSource(QStringLiteral("cmake/MacOSXBundleInfo.plist.in"));
+        QVERIFY(plist.contains(QStringLiteral("NSLocalNetworkUsageDescription")));
+        QVERIFY(plist.contains(QStringLiteral("_ndi._tcp")));
     }
 
     void localAudioOutputScalesFloatFrames()
@@ -695,6 +817,61 @@ private slots:
             QVERIFY(manager.activeSink() != nullptr);
         }
 #endif
+    }
+
+    void syphonSelectionIsSafeOnEveryOs()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("SyphonTest");
+
+        OutputManager manager(nullptr, dir.path());
+        const OutputStartResult result = manager.start(OutputType::Syphon, config);
+
+        QVERIFY(result.started);
+        QCOMPARE(static_cast<int>(result.requestedType), static_cast<int>(OutputType::Syphon));
+#if defined(Q_OS_MACOS)
+        QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::Syphon));
+        QVERIFY(manager.activeSink() != nullptr);
+#if FRAMEBRIDGE_WITH_SYPHON
+        QCOMPARE(manager.activeSink()->id(), QStringLiteral("syphon"));
+        QVERIFY(!manager.activeSink()->wantsInitialVideoFrame());
+#else
+        QCOMPARE(manager.activeSink()->id(), QStringLiteral("syphon-stub"));
+        QVERIFY(!result.warnings.isEmpty());
+#endif
+#else
+        QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::Preview));
+        QVERIFY(!result.warnings.isEmpty());
+#endif
+    }
+
+    void outputManagerCanSelectNdiAndSyphonTogether()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        OutputConfig config;
+        config.sourceName = QStringLiteral("NdiSyphon");
+
+        OutputManager manager(nullptr, dir.path());
+        const OutputStartResult result = manager.start(OutputType::NdiAndSyphon, config);
+
+        QCOMPARE(static_cast<int>(result.requestedType), static_cast<int>(OutputType::NdiAndSyphon));
+        QVERIFY(result.started || !result.warnings.isEmpty());
+        if (result.started) {
+#if defined(Q_OS_MACOS)
+            QVERIFY(result.effectiveType == OutputType::NdiAndSyphon
+                || result.effectiveType == OutputType::Ndi
+                || result.effectiveType == OutputType::Syphon);
+#else
+            QCOMPARE(static_cast<int>(result.effectiveType), static_cast<int>(OutputType::Ndi));
+            QVERIFY(!result.warnings.isEmpty());
+#endif
+            QVERIFY(manager.activeSink() != nullptr);
+        }
     }
 };
 

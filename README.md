@@ -1,18 +1,18 @@
 # WebFrameBridge
 
-WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI®/Spout2へ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
+WebFrameBridgeはURL動画をQt 6 GUIで読み込み、libmpv render APIで描画したOpenGLフレームをPreview/NDI®/Spout2/Syphonへ分配するC++/CMakeアプリです。1つのプロセスが扱う動画と出力ソースは1つずつなので、複数のプロセスを同時に起動すれば、それぞれ別のURLと出力名で使えます。
 
 ![WebFrameBridgeのメイン画面。上部のPreviewにテストパターン映像が表示され、下部にURL、再生操作、出力名、出力方式、解像度、FPS、キューの欄が並んでいる](docs/images/main-window.png)
 
 ## 主な機能
 
 - MP4 URL、HLS URL、YouTube URLの再生
-- Preview、NDI、Spout2、NDI + Spout2の出力方式
-- Spout2出力はWindowsのみで有効化し、Linux/macOSでは警告を出してクラッシュせずに継続
+- Preview、NDI、Spout2、NDI + Spout2、Syphon、NDI + Syphonの出力方式
+- Spout2出力はWindowsのみ、Syphon出力はmacOSのみで有効化し、対応していないOSでは警告を出してクラッシュせずに継続
 - URL、再生、一時停止、停止、音量、ミュート、ループ、音声出力、出力名、出力方式、幅/高さ/FPSのGUI操作
 - 再生位置バー、クリック/ドラッグseek、ホバーサムネイル
 - JSON設定保存とファイルログ
-- NDI/Spout2 SDKなしでもビルドできるスタブ構成
+- NDI/Spout2/Syphon SDKなしでもビルドできるスタブ構成
 
 ![再生位置バーにカーソルを合わせ、01:02の位置のサムネイルがポップアップで表示されている画面](docs/images/hover-thumbnail.png)
 
@@ -26,6 +26,15 @@ Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases
 | `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
 | `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録、同梱yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
 | `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` に入っているコピーレフトのPythonパッケージのソース |
+
+macOS版の公開ZIPは `scripts/package-public-release-macos.py` で作ります（[ビルドと依存関係](docs/build.md#macos) 参照）。Releaseに含まれている場合のファイル名は次のとおりです。
+
+| ファイル | 内容 |
+| --- | --- |
+| `WebFrameBridge-v<version>-macos-arm64.zip` | macOS標準版。NDI runtimeは含みません。Appleの公証は受けていないため、初回は同梱の `START_HERE.txt` の手順で開いてください |
+| `WebFrameBridge-v<version>-macos-arm64-ndi.zip` | macOSのNDI runtime同梱版。同梱のNDI runtimeにはNDI SDK License Agreementが適用されます |
+| `WebFrameBridge-v<version>-macos-lgpl-runtime-source.zip` | macOS版に同梱しているFFmpeg / libmpv、yt-dlp、Syphonのソースとビルド記録 |
+| `WebFrameBridge-v<version>-macos-third-party-source.zip` | macOS版に同梱しているQtとHomebrew由来のコピーレフトなライブラリ、Node.js、yt-dlpに入っているコピーレフトのPythonパッケージのソース |
 
 NDI runtimeのバージョンと場所は、アプリの `Tools` → `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
 
@@ -77,7 +86,7 @@ Previewのみ:
 
 - `--url <url>`
 - `--name <source name>`
-- `--output preview|ndi|spout|ndi-spout`
+- `--output preview|ndi|spout|ndi-spout|syphon|ndi-syphon`
 - `--width <pixels>`
 - `--height <pixels>`
 - `--fps <rate>`
@@ -93,6 +102,8 @@ Previewのみ:
 | `ndi` | NDIへ映像を送信 | 実送信にはNDI SDK/runtimeが必要 |
 | `spout` | Spout2へ映像を送信 | Windowsのみ。OpenGL textureを送信 |
 | `ndi-spout` | NDIとSpout2へ同じ映像を同時送信 | 非WindowsではSpout2を警告してNDI継続 |
+| `syphon` | Syphonへ映像を送信 | macOSのみ。OpenGL textureを送信 |
+| `ndi-syphon` | NDIとSyphonへ同じ映像を同時送信 | macOS以外ではSyphonを警告してNDI継続 |
 
 出力名が既存senderと重複する場合は `Name`, `Name-2`, `Name-3` のように自動採番します。
 
@@ -104,12 +115,14 @@ Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/b
 
 配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は `app/Processing.NDI.Lib.x64.dll`、`licenses/NDI/NDI License Agreement.pdf`、`licenses/NDI/Processing.NDI.Lib.Licenses.txt` を追加して作成します。作成するのは、NDI SDK/runtimeの再配布条件を確認し、EULAの要求をアプリ内表示、README/docs、Release notes、同梱ライセンス文書でカバーした場合だけです。NDI DLLはアプリフォルダに置き、Windows system pathへインストールしません。NDI Toolsは同梱しません。
 
+macOS公開ZIPに同梱する libmpv と FFmpeg も、`scripts/build-lgpl-runtimes-macos.sh` でLGPL構成として自前ビルドしたものだけを使います。HomebrewのFFmpegはGPL構成なので同梱しません。libmpvが使うHomebrewのライブラリは `WebFrameBridge.app/Contents/Frameworks/` にコピーし、formula、バージョン、ライセンスを `licenses/Homebrew/BUNDLED-PACKAGES.txt` と `package-verification.json` に記録します。GPLのみのライセンスのライブラリが混ざると、package scriptは失敗します。Syphon.frameworkはBSD-3-Clauseで、ライセンス文書を `licenses/Syphon/` に入れます。
+
 NDI® is a registered trademark of Vizrt NDI AB. NDI information and tools are available from <https://ndi.video/> and <https://ndi.video/tools/>.
 
 ## ドキュメント
 
 - [使い方](docs/usage.md): GUI操作、OBS受信、CLI例、トラブルシュート
-- [ビルドと依存関係](docs/build.md): Qt、NDI、Spout2、libmpv、ffmpeg、公開ZIP作成
+- [ビルドと依存関係](docs/build.md): Qt、NDI、Spout2、Syphon、libmpv、ffmpeg、公開ZIP作成（Windows / macOS）
 - [公開配布ポリシー](docs/public-release.md): release assetに含めるruntimeとライセンス文書
 - [MVPステータス](docs/mvp-status.md): 実装済み、既知の制限、次にやること
 - [Third-party notices](THIRD_PARTY_NOTICES.md): 配布物に同梱するthird-party notice
@@ -130,4 +143,12 @@ SDKあり構成:
 ```powershell
 cmake --build build-real
 ctest --test-dir build-real --output-on-failure
+```
+
+macOS:
+
+```bash
+cmake -S . -B build-mac -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix qt)" -DFRAMEBRIDGE_WITH_NDI=ON -DFRAMEBRIDGE_WITH_SYPHON=ON
+cmake --build build-mac
+ctest --test-dir build-mac --output-on-failure
 ```

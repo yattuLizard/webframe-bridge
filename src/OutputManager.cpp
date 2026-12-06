@@ -4,6 +4,7 @@
 #include "framebridge/PreviewOutput.h"
 #include "framebridge/StubNdiOutput.h"
 #include "framebridge/StubSpoutOutput.h"
+#include "framebridge/StubSyphonOutput.h"
 #include "framebridge/UnsupportedSpoutOutput.h"
 
 #if FRAMEBRIDGE_WITH_NDI
@@ -12,6 +13,10 @@
 
 #if FRAMEBRIDGE_WITH_SPOUT2
 #include "framebridge/SpoutOutput.h"
+#endif
+
+#if FRAMEBRIDGE_WITH_SYPHON
+#include "framebridge/SyphonOutput.h"
 #endif
 
 #include <QCoreApplication>
@@ -117,15 +122,18 @@ OutputType combinedOutputType(const QList<OutputType>& types)
 {
     bool hasNdi = false;
     bool hasSpout = false;
-    bool hasPreview = false;
+    bool hasSyphon = false;
     for (OutputType type : types) {
         hasNdi = hasNdi || type == OutputType::Ndi;
         hasSpout = hasSpout || type == OutputType::Spout;
-        hasPreview = hasPreview || type == OutputType::Preview;
+        hasSyphon = hasSyphon || type == OutputType::Syphon;
     }
 
     if (hasNdi && hasSpout) {
         return OutputType::NdiAndSpout;
+    }
+    if (hasNdi && hasSyphon) {
+        return OutputType::NdiAndSyphon;
     }
     if (hasNdi) {
         return OutputType::Ndi;
@@ -133,8 +141,8 @@ OutputType combinedOutputType(const QList<OutputType>& types)
     if (hasSpout) {
         return OutputType::Spout;
     }
-    if (hasPreview) {
-        return OutputType::Preview;
+    if (hasSyphon) {
+        return OutputType::Syphon;
     }
     return OutputType::Preview;
 }
@@ -179,6 +187,9 @@ OutputStartResult OutputManager::start(OutputType type, const OutputConfig& conf
         if (requestedType == OutputType::Spout && effectiveType == OutputType::Preview) {
             result.warnings.append(QStringLiteral("Spout2 output is available only on Windows. Falling back to Preview."));
         }
+        if (requestedType == OutputType::Syphon && effectiveType == OutputType::Preview) {
+            result.warnings.append(QStringLiteral("Syphon output is available only on macOS. Falling back to Preview."));
+        }
         if (!sink) {
             result.warnings.append(QStringLiteral("Failed to create output sink: %1.").arg(outputTypeToDisplayName(requestedType)));
             return;
@@ -192,6 +203,13 @@ OutputStartResult OutputManager::start(OutputType type, const OutputConfig& conf
         addCandidate(OutputType::Spout);
 #else
         result.warnings.append(QStringLiteral("Spout2 output is available only on Windows. Continuing with NDI only."));
+#endif
+    } else if (type == OutputType::NdiAndSyphon) {
+        addCandidate(OutputType::Ndi);
+#if defined(Q_OS_MACOS)
+        addCandidate(OutputType::Syphon);
+#else
+        result.warnings.append(QStringLiteral("Syphon output is available only on macOS. Continuing with NDI only."));
 #endif
     } else {
         addCandidate(type);
@@ -376,7 +394,21 @@ std::unique_ptr<IOutputSink> OutputManager::createSink(OutputType type, OutputTy
         }
         return std::make_unique<PreviewOutput>();
 #endif
+    case OutputType::Syphon:
+#if defined(Q_OS_MACOS)
+#if FRAMEBRIDGE_WITH_SYPHON
+        return std::make_unique<SyphonOutput>();
+#else
+        return std::make_unique<StubSyphonOutput>();
+#endif
+#else
+        if (effectiveType) {
+            *effectiveType = OutputType::Preview;
+        }
+        return std::make_unique<PreviewOutput>();
+#endif
     case OutputType::NdiAndSpout:
+    case OutputType::NdiAndSyphon:
         break;
     }
 

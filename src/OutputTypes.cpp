@@ -15,6 +15,10 @@ QString outputTypeToString(OutputType type)
         return QStringLiteral("spout");
     case OutputType::NdiAndSpout:
         return QStringLiteral("ndi-spout");
+    case OutputType::Syphon:
+        return QStringLiteral("syphon");
+    case OutputType::NdiAndSyphon:
+        return QStringLiteral("ndi-syphon");
     }
 
     return QStringLiteral("preview");
@@ -31,6 +35,10 @@ QString outputTypeToDisplayName(OutputType type)
         return QStringLiteral("Spout2");
     case OutputType::NdiAndSpout:
         return QStringLiteral("NDI + Spout2");
+    case OutputType::Syphon:
+        return QStringLiteral("Syphon");
+    case OutputType::NdiAndSyphon:
+        return QStringLiteral("NDI + Syphon");
     }
 
     return QStringLiteral("Preview");
@@ -59,6 +67,19 @@ std::optional<OutputType> outputTypeFromString(const QString& value)
         || normalized == QStringLiteral("both")
         || normalized == QStringLiteral("all")) {
         return OutputType::NdiAndSpout;
+    }
+    if (normalized == QStringLiteral("syphon")) {
+        return OutputType::Syphon;
+    }
+    if (normalized == QStringLiteral("ndi-syphon")
+        || normalized == QStringLiteral("syphon-ndi")
+        || normalized == QStringLiteral("ndi+syphon")
+        || normalized == QStringLiteral("syphon+ndi")
+        || normalized == QStringLiteral("ndi_syphon")
+        || normalized == QStringLiteral("syphon_ndi")
+        || normalized == QStringLiteral("ndi,syphon")
+        || normalized == QStringLiteral("syphon,ndi")) {
+        return OutputType::NdiAndSyphon;
     }
 
     return std::nullopt;

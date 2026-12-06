@@ -238,6 +238,90 @@ ZIP 作成後に次を確認します。
 
 ローカル絶対パスとユーザー名は Package script も検査します。検査するのは、ユーザープロファイルのパスと、Git で管理しない `.release-forbidden-strings.txt`（1 行に 1 つ）または環境変数 `FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS`（`;` 区切り）に書いた文字列が、staging と source ZIP のどのファイルにも含まれていないことです。テキストファイルではリポジトリの場所も検査します。禁止文字列そのものは、リポジトリにコミットしません。
 
+## macOS
+
+macOS 版は Windows 版と同じ方針（NDI runtime を含めない標準版と NDI 同梱版を分ける、LGPL 構成の FFmpeg / libmpv だけを同梱する、対応するソースを同時に配布する）で配布します。手順は [build.md の macOS](build.md#macos) を参照してください。
+
+### macOS の Release assets
+
+1. `WebFrameBridge-v<version>-macos-<arch>.zip`
+   - NDI runtime を含めない標準版
+   - `WebFrameBridge.app` に Qt、LGPL 構成の FFmpeg / libmpv と `ffmpeg`、yt-dlp（`yt-dlp_macos`）、Node.js、Syphon.framework、libmpv が使う Homebrew のライブラリを入れる
+2. `WebFrameBridge-v<version>-macos-<arch>-ndi.zip`
+   - 標準版に `Contents/Frameworks/libndi.dylib` と NDI ライセンス文書を追加した版。作成条件は Windows の NDI 同梱版と同じ
+3. `WebFrameBridge-v<version>-macos-lgpl-runtime-source.zip`
+   - FFmpeg / mpv の対応 source archive、diff、`runtime-manifest.json`
+   - 同梱 yt-dlp と同じバージョンのソース tarball と `THIRD_PARTY_LICENSES.txt`
+   - Syphon-Framework の固定コミットのソースアーカイブ
+4. `WebFrameBridge-v<version>-macos-third-party-source.zip`
+   - `scripts/collect-third-party-sources-macos.py` で作る
+   - 同梱した Homebrew パッケージのうち、ライセンスに GPL / LGPL / MPL などを含むもの（Qt の各モジュール、GLib、fribidi、libplacebo、gettext など）のソース。`brew fetch --build-from-source` で取得し、Homebrew のチェックサムで照合する
+   - `yt-dlp_macos` に入っている mutagen と certifi のソース（PyPI の SHA-256 で照合）
+   - 同梱している Node.js のソース（公式の `SHASUMS256.txt` で照合）
+
+`<arch>` はビルドした Mac の CPU（Apple Silicon なら `arm64`）です。Universal Binary は作りません。
+
+### macOS の LGPL runtime gate
+
+Homebrew の `ffmpeg` は `--enable-gpl` でビルドされ、x264 / x265 にリンクしているため同梱できません。Homebrew の `mpv` もその FFmpeg にリンクしています。そのため `scripts/build-lgpl-runtimes-macos.sh` で FFmpeg と libmpv を自前ビルドします。
+
+- FFmpeg は `--disable-gpl --disable-nonfree --disable-autodetect` でビルドし、macOS 標準のフレームワークだけを有効にする。外部ライブラリには依存しない
+- libmpv は `-Dgpl=false` でビルドする。libass、libplacebo、LuaJIT、Little CMS などは Homebrew のものを使う
+- `ffmpeg -L` が LGPL 表示であること、GPL / nonfree の configure flag がないこと、libmpv が自前の FFmpeg を参照していることを確認する
+
+Package script は次を検査します。
+
+- `runtime-manifest.json` に `license_mode: LGPL` と `-Dgpl=false` があり、artifact の SHA-256 が一致する
+- `macdeployqt` が入れた Qt Multimedia の FFmpeg backend を削除し、Darwin backend が残っている
+- アプリに入るすべての Mach-O ファイルが、システムのライブラリかアプリ内のライブラリだけを参照している
+- Homebrew 由来の各ライブラリと Qt プラグインの formula、バージョン、ライセンスを `licenses/Homebrew/BUNDLED-PACKAGES.txt` と `package-verification.json` に記録し、各 formula のライセンスファイルを `licenses/Homebrew/<formula>/` にコピーする。Homebrew のライセンス表記（SPDX 式）を解析し、GPL の条項なしでは満たせない formula や、ライセンスが不明な formula があれば失敗する
+- Homebrew の表記が formula 全体のライセンスをまとめたもので、同梱するライブラリ自体は GPL ではないもの（fribidi、gettext の libintl、xz の liblzma、Qt Multimedia）は、package script の `REVIEWED_HOMEBREW_LICENSES` に確認した根拠を書いて許可する。Homebrew の表記が変わると再び失敗するので、そのときは改めて確認する
+- `x264`、`x265`、`xvid`、Homebrew の `ffmpeg` がアプリに入っていない
+- アプリ内の FFmpeg ライブラリが、すべて LGPL runtime ビルドで作ったものである
+- ホームディレクトリ、リポジトリの場所、`.release-forbidden-strings.txt` と `FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS` に書いた文字列が、アプリと source ZIP に残っていない
+
+Qt は Homebrew のバイナリを LGPLv3 で使います。Qt のライブラリは `Contents/Frameworks/` に別ファイルとして置くので、利用者は互換の Qt に差し替えられます。
+
+### macOS の署名と Gatekeeper
+
+公開 ZIP は ad hoc 署名で、Apple Developer ID による署名と公証（notarization）は行いません。初回起動時は、`START_HERE.txt` に書いた手順（Control キーを押しながらクリックして「開く」）が必要です。yt-dlp、Node.js、NDI runtime は配布元の署名を残したまま同梱します。
+
+### macOS の NDI runtime
+
+Windows と同じく、標準版には `libndi.dylib` を含めません。NDI 出力を使う利用者は NDI Tools または NDI runtime（<http://ndi.link/NDIRedistV6Apple>）をインストールします。
+
+NDI 同梱版を作る場合は、最新の NDI SDK for Apple の `lib/macOS/libndi.dylib` を同梱し、次を含めます。
+
+- `WebFrameBridge.app/Contents/Frameworks/libndi.dylib`
+- `licenses/NDI/NDI SDK License Agreement.pdf`
+- `licenses/NDI/libndi_licenses.txt`
+- `licenses/NDI-Runtime-Notice.txt`
+
+`libndi.dylib` のバージョンはファイル内の `NDI SDK APPLE ... <version>` の文字列から読み取り、`package-verification.json` の `ndi_runtime` に記録します。
+
+NDI の送信にはローカルネットワークの許可が必要です。`Info.plist` に `NSLocalNetworkUsageDescription` と `NSBonjourServices`（`_ndi._tcp`）を入れています。
+
+### Syphon
+
+Syphon.framework は BSD 3-Clause です。タグ付きの最新版（2019 年の `5`）は Core Profile の OpenGL に対応していないため、`scripts/fetch-syphon-macos.sh` で固定したコミットからビルドします。ライセンス文書を `licenses/Syphon/License.txt` に入れ、そのコミットのソースを LGPL runtime source ZIP に入れます。
+
+### macOS の Release 前チェック
+
+```bash
+cmake --build build-mac
+ctest --test-dir build-mac --output-on-failure
+third_party_build/lgpl-runtimes/macos-arm64/install/bin/ffmpeg -L
+.deps/yt-dlp-macos/yt-dlp --version
+.deps/node-macos/node --version
+```
+
+ZIP 作成後に、Windows 版と同じ項目に加えて次を確認します。
+
+- `codesign --verify --deep --strict WebFrameBridge.app` が成功する
+- 標準 ZIP に `libndi.dylib` が入っていない
+- `licenses/Homebrew/BUNDLED-PACKAGES.txt`、`licenses/Syphon/License.txt`、`licenses/node/LICENSE`、`licenses/yt-dlp/THIRD_PARTY_LICENSES.txt` が含まれる
+- 展開した ZIP のアプリを、Homebrew を `PATH` から外した状態で起動し、MP4 と YouTube URL を再生できる。NDI と Syphon を受信側で確認できる
+
 ## Release note に書くこと
 
 - 前回 Release からの主な変更点

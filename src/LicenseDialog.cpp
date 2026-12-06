@@ -27,7 +27,7 @@ struct LicenseDocument {
     const char* fileName;
 };
 
-constexpr std::array<LicenseDocument, 10> kLicenseDocuments = {{
+constexpr std::array<LicenseDocument, 11> kLicenseDocuments = {{
     {"Apache License 2.0", "Apache-2.0.txt"},
     {"GNU Lesser General Public License 3.0", "LGPL-3.0.txt"},
     {"GNU General Public License 3.0", "GPL-3.0.txt"},
@@ -36,6 +36,7 @@ constexpr std::array<LicenseDocument, 10> kLicenseDocuments = {{
     {"GCC Runtime Library Exception 3.1", "GCC-Runtime-Library-Exception-3.1.txt"},
     {"MinGW-w64 runtime notice", "MinGW-w64-runtime.txt"},
     {"Spout2 BSD 2-Clause", "Spout2-BSD-2-Clause.txt"},
+    {"Syphon BSD 3-Clause", "Syphon-BSD-3-Clause.txt"},
     {"Unlicense", "Unlicense.txt"},
     {"NDI runtime notice", "NDI-Runtime-Notice.txt"},
 }};

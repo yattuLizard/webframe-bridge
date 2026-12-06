@@ -20,6 +20,7 @@ set(CMAKE_AUTOUIC ON)
 
 option(FRAMEBRIDGE_WITH_NDI "Build with NDI SDK output integration" OFF)
 option(FRAMEBRIDGE_WITH_SPOUT2 "Build with Spout2 SDK output integration on Windows" OFF)
+option(FRAMEBRIDGE_WITH_SYPHON "Build with Syphon output integration on macOS" OFF)
 option(FRAMEBRIDGE_BUILD_TESTS "Build Qt Test based unit tests" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -49,6 +50,16 @@ if(FRAMEBRIDGE_WITH_SPOUT2)
     endif()
 endif()
 
+if(FRAMEBRIDGE_WITH_SYPHON)
+    if(APPLE)
+        enable_language(OBJCXX)
+        find_package(Syphon MODULE REQUIRED)
+    else()
+        message(WARNING "Syphon is only supported on macOS. Building without Syphon output.")
+        set(FRAMEBRIDGE_WITH_SYPHON OFF CACHE BOOL "Build with Syphon output integration on macOS" FORCE)
+    endif()
+endif()
+
 set(FRAMEBRIDGE_HEADERS
     include/framebridge/AudioVideoSynchronizer.h
     include/framebridge/AppOptions.h
@@ -72,6 +83,7 @@ set(FRAMEBRIDGE_HEADERS
     include/framebridge/PreviewOutput.h
     include/framebridge/StubNdiOutput.h
     include/framebridge/StubSpoutOutput.h
+    include/framebridge/StubSyphonOutput.h
     include/framebridge/UnsupportedSpoutOutput.h
     include/framebridge/VideoPreviewWidget.h
     include/framebridge/YoutubeResolverOptions.h
@@ -101,6 +113,7 @@ set(FRAMEBRIDGE_SOURCES
     src/PreviewOutput.cpp
     src/StubNdiOutput.cpp
     src/StubSpoutOutput.cpp
+    src/StubSyphonOutput.cpp
     src/UnsupportedSpoutOutput.cpp
     src/VideoPreviewWidget.cpp
     src/YoutubeResolverOptions.cpp
@@ -116,6 +129,11 @@ endif()
 if(FRAMEBRIDGE_WITH_SPOUT2 AND WIN32)
     list(APPEND FRAMEBRIDGE_HEADERS include/framebridge/SpoutOutput.h)
     list(APPEND FRAMEBRIDGE_SOURCES src/SpoutOutput.cpp)
+endif()
+
+if(FRAMEBRIDGE_WITH_SYPHON AND APPLE)
+    list(APPEND FRAMEBRIDGE_HEADERS include/framebridge/SyphonOutput.h)
+    list(APPEND FRAMEBRIDGE_SOURCES src/SyphonOutput.mm)
 endif()
 
 add_library(framebridge_core STATIC
@@ -164,6 +182,20 @@ else()
     target_compile_definitions(framebridge_core PUBLIC FRAMEBRIDGE_WITH_SPOUT2=0)
 endif()
 
+if(FRAMEBRIDGE_WITH_SYPHON AND APPLE)
+    target_compile_definitions(framebridge_core PUBLIC FRAMEBRIDGE_WITH_SYPHON=1)
+    set_source_files_properties(src/SyphonOutput.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(framebridge_core
+        PUBLIC
+            Syphon::Syphon
+            "-framework AppKit"
+            "-framework OpenGL"
+    )
+    get_filename_component(FRAMEBRIDGE_SYPHON_FRAMEWORK_DIR "${SYPHON_FRAMEWORK}" DIRECTORY)
+else()
+    target_compile_definitions(framebridge_core PUBLIC FRAMEBRIDGE_WITH_SYPHON=0)
+endif()
+
 add_executable(WebFrameBridge
     src/main.cpp
 )
@@ -178,6 +210,41 @@ set_target_properties(WebFrameBridge PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
 )
+
+if(APPLE)
+    set(FRAMEBRIDGE_BUNDLE_IDENTIFIER "io.github.yattulizard.webframebridge" CACHE STRING "CFBundleIdentifier of the macOS app bundle")
+    # LSMinimumSystemVersion of the build tree bundle. The release package script
+    # replaces it with the highest minimum macOS version of the bundled binaries.
+    if(CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(FRAMEBRIDGE_MACOS_MINIMUM_VERSION "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    else()
+        set(FRAMEBRIDGE_MACOS_MINIMUM_VERSION "11.0")
+    endif()
+    set_target_properties(WebFrameBridge PROPERTIES
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MacOSXBundleInfo.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${FRAMEBRIDGE_BUNDLE_IDENTIFIER}"
+        MACOSX_BUNDLE_BUNDLE_NAME "WebFrameBridge"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "WebFrameBridge is licensed under the Apache License 2.0."
+        # Bundled frameworks and libraries live in Contents/Frameworks.
+        BUILD_RPATH "@executable_path/../Frameworks"
+        INSTALL_RPATH "@executable_path/../Frameworks"
+    )
+
+    if(FRAMEBRIDGE_WITH_SYPHON)
+        # Copy Syphon.framework into the bundle so that the build tree app runs
+        # on its own. The release package script does the same for every other
+        # runtime dependency.
+        add_custom_command(TARGET WebFrameBridge POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:WebFrameBridge>/Frameworks"
+            COMMAND rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:WebFrameBridge>/Frameworks/Syphon.framework"
+            COMMAND ditto "${SYPHON_FRAMEWORK}" "$<TARGET_BUNDLE_CONTENT_DIR:WebFrameBridge>/Frameworks/Syphon.framework"
+            COMMENT "Copying Syphon.framework into the app bundle"
+            VERBATIM
+        )
+    endif()
+endif()
 
 if(FRAMEBRIDGE_BUILD_TESTS)
     enable_testing()
@@ -196,6 +263,12 @@ if(FRAMEBRIDGE_BUILD_TESTS)
         PRIVATE
             FRAMEBRIDGE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     )
+
+    if(APPLE AND FRAMEBRIDGE_WITH_SYPHON)
+        set_target_properties(framebridge_tests PROPERTIES
+            BUILD_RPATH "${FRAMEBRIDGE_SYPHON_FRAMEWORK_DIR}"
+        )
+    endif()
 
     add_test(NAME framebridge_tests COMMAND framebridge_tests)
 endif()

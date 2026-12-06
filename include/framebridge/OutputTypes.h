@@ -12,7 +12,9 @@ enum class OutputType {
     Preview,
     Ndi,
     Spout,
-    NdiAndSpout
+    NdiAndSpout,
+    Syphon,
+    NdiAndSyphon
 };
 
 struct OutputConfig {

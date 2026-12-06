@@ -1,8 +1,11 @@
 #include "framebridge/NdiRuntimeLocator.h"
 
+#include <QByteArrayView>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -93,6 +96,12 @@ QList<NdiRuntimeCandidate> findNdiRuntimes()
     QList<NdiRuntimeCandidate> runtimes;
     appendRuntime(runtimes, qEnvironmentVariable("FRAMEBRIDGE_NDI_RUNTIME"), QStringLiteral("FRAMEBRIDGE_NDI_RUNTIME"), true);
     appendRuntimeDirectory(runtimes, QCoreApplication::applicationDirPath(), QStringLiteral("Bundled with WebFrameBridge"));
+#if defined(Q_OS_MACOS)
+    // In the macOS app bundle the NDI runtime is kept in Contents/Frameworks.
+    appendRuntimeDirectory(runtimes,
+        QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../Frameworks")),
+        QStringLiteral("Bundled with WebFrameBridge"));
+#endif
     appendRuntimeDirectory(runtimes, qEnvironmentVariable(qPrintable(ndiRuntimeFolderVariable())), QStringLiteral("Installed NDI Runtime"));
 
     const QList<QPair<QString, QString>> roots = {
@@ -110,7 +119,16 @@ QList<NdiRuntimeCandidate> findNdiRuntimes()
         appendRuntimeDirectory(runtimes, QDir(root.second).filePath(QStringLiteral("Bin/x64")), label);
         appendRuntimeDirectory(runtimes, QDir(root.second).filePath(QStringLiteral("Bin/x86")), label);
         appendRuntimeDirectory(runtimes, QDir(root.second).filePath(QStringLiteral("Redist")), label);
+        appendRuntimeDirectory(runtimes, QDir(root.second).filePath(QStringLiteral("lib/macOS")), label);
     }
+
+#if defined(Q_OS_MACOS)
+    // The NDI runtime installer (libNDI_for_Mac.pkg, also installed by NDI Tools)
+    // puts libndi.dylib in /usr/local/lib. The NDI SDK for Apple installer keeps
+    // its copy in "/Library/NDI SDK for Apple/lib/macOS".
+    appendRuntimeDirectory(runtimes, QStringLiteral("/usr/local/lib"), QStringLiteral("Installed NDI Runtime"));
+    appendRuntimeDirectory(runtimes, QStringLiteral("/Library/NDI SDK for Apple/lib/macOS"), QStringLiteral("NDI SDK for Apple"));
+#endif
     return runtimes;
 }
 
@@ -177,8 +195,40 @@ QString ndiRuntimeFileVersion(const QString& path)
         .arg(HIWORD(info->dwFileVersionLS))
         .arg(LOWORD(info->dwFileVersionLS));
 #else
-    Q_UNUSED(path);
-    return QString();
+    // macOS and Linux NDI runtimes carry no usable file version (the Mach-O
+    // current version of libndi.dylib is always 6.0.0), but the library embeds
+    // the string that NDIlib_version() returns, for example
+    // "NDI SDK APPLE 14:03:05 Nov 17 2026 6.4.0.2". Read the version from it
+    // without loading the library.
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QString();
+    }
+    const qint64 size = file.size();
+    const uchar* data = size > 0 ? file.map(0, size) : nullptr;
+    if (!data) {
+        return QString();
+    }
+
+    const QByteArrayView bytes(reinterpret_cast<const char*>(data), size);
+    static const QRegularExpression versionPattern(QStringLiteral(R"(^NDI SDK [A-Z]+ .*\b(\d+\.\d+\.\d+\.\d+)$)"));
+    constexpr QByteArrayView marker("NDI SDK ");
+    constexpr qsizetype maxLength = 96;
+    QString version;
+    for (qsizetype offset = bytes.indexOf(marker); offset >= 0; offset = bytes.indexOf(marker, offset + 1)) {
+        const qsizetype end = bytes.indexOf('\0', offset);
+        if (end < 0 || end - offset > maxLength) {
+            continue;
+        }
+        const QRegularExpressionMatch match =
+            versionPattern.match(QString::fromLatin1(bytes.sliced(offset, end - offset)));
+        if (match.hasMatch()) {
+            version = match.captured(1);
+            break;
+        }
+    }
+    file.unmap(const_cast<uchar*>(data));
+    return version;
 #endif
 }
 

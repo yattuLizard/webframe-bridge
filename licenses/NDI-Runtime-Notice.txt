@@ -18,24 +18,33 @@ NDI-enabled package
 -------------------
 
 If a separate WebFrameBridge package includes NDI runtime files such as
-Processing.NDI.Lib.x64.dll, that package is distributed under the applicable
+Processing.NDI.Lib.x64.dll (Windows) or libndi.dylib (macOS), that package is distributed under the applicable
 NDI SDK/runtime redistribution terms. The NDI runtime is proprietary technology
 from Vizrt NDI AB and is not licensed under the WebFrameBridge Apache-2.0
 license.
 
-The NDI-enabled package includes the following NDI material:
+The Windows NDI-enabled package includes the following NDI material:
 
 - app/Processing.NDI.Lib.x64.dll
 - licenses/NDI/NDI License Agreement.pdf
 - licenses/NDI/Processing.NDI.Lib.Licenses.txt
 
+The macOS NDI-enabled package includes the following NDI material:
+
+- WebFrameBridge.app/Contents/Frameworks/libndi.dylib
+- licenses/NDI/NDI SDK License Agreement.pdf
+- licenses/NDI/libndi_licenses.txt
+
 The NDI License Agreement applies to the bundled NDI runtime files. By using an
 NDI-enabled WebFrameBridge package, users receive the NDI runtime under the
 included NDI License Agreement and the additional third-party notices in
-Processing.NDI.Lib.Licenses.txt.
+Processing.NDI.Lib.Licenses.txt (Windows) or libndi_licenses.txt (macOS).
 
 WebFrameBridge keeps bundled NDI DLLs in the application folder and does not
-install them into the Windows system path. WebFrameBridge does not bundle NDI
+install them into the Windows system path. On macOS, the bundled libndi.dylib
+stays inside WebFrameBridge.app, unmodified and with its original code
+signature, and is not installed into /usr/local/lib or any other system
+location. WebFrameBridge does not bundle NDI
 Tools. Users who need NDI Tools should download them from NDI/Vizrt.
 
 Terms that apply to the NDI components

@@ -89,12 +89,15 @@ bool outputConfigEquals(const OutputConfig& lhs, const OutputConfig& rhs)
 
 bool outputNeedsReadbackVideo(OutputType type)
 {
-    return type == OutputType::Ndi || type == OutputType::NdiAndSpout;
+    return type == OutputType::Ndi || type == OutputType::NdiAndSpout || type == OutputType::NdiAndSyphon;
 }
 
 bool outputNeedsGpuVideo(OutputType type)
 {
-    return type == OutputType::Spout || type == OutputType::NdiAndSpout;
+    return type == OutputType::Spout
+        || type == OutputType::NdiAndSpout
+        || type == OutputType::Syphon
+        || type == OutputType::NdiAndSyphon;
 }
 
 QSize previewCaptureSize(int width, int height)
@@ -519,6 +522,8 @@ void MainWindow::buildUi()
     m_outputCombo->addItem(outputTypeToDisplayName(OutputType::Ndi), static_cast<int>(OutputType::Ndi));
     m_outputCombo->addItem(outputTypeToDisplayName(OutputType::Spout), static_cast<int>(OutputType::Spout));
     m_outputCombo->addItem(outputTypeToDisplayName(OutputType::NdiAndSpout), static_cast<int>(OutputType::NdiAndSpout));
+    m_outputCombo->addItem(outputTypeToDisplayName(OutputType::Syphon), static_cast<int>(OutputType::Syphon));
+    m_outputCombo->addItem(outputTypeToDisplayName(OutputType::NdiAndSyphon), static_cast<int>(OutputType::NdiAndSyphon));
     m_widthSpin = new QSpinBox(controlBox);
     m_widthSpin->setRange(1, 16384);
     m_heightSpin = new QSpinBox(controlBox);

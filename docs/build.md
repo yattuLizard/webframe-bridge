@@ -1,6 +1,6 @@
 # Build and Release Notes
 
-この文書は WebFrameBridge をローカルでビルドし、Windows x64 向けの公開ZIPを作成する手順をまとめたものです。
+この文書は WebFrameBridge をローカルでビルドし、Windows x64 向けと macOS 向けの公開ZIPを作成する手順をまとめたものです。macOS については [macOS](#macos) を参照してください。
 
 ## 必要なもの
 
@@ -130,3 +130,149 @@ NDI DLLは `app/` に置き、Windows system pathへインストールしませ�
 - ZIPに `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` が含まれる
 
 ローカル開発用の既存build出力や証跡不明のruntimeは公開ZIPに含めません。
+
+## macOS
+
+macOS では Spout2 の代わりに Syphon で出力します。NDI は Windows と同じく、実行時に NDI runtime（`libndi.dylib`）を読み込みます。
+
+### 必要なもの
+
+- Xcode または Command Line Tools
+- Homebrew の `cmake`、`ninja`、`pkgconf`、`qt`、`mpv`
+- NDI出力を使う場合: NDI SDK for Apple（<https://ndi.video/for-developers/ndi-sdk/>）
+- Syphon出力を使う場合: `scripts/fetch-syphon-macos.sh` でビルドした `Syphon.framework`
+- 公開ZIPを作る場合: 上記に加えて `meson`、`nasm`、`libass`、`libplacebo`、`little-cms2`、`luajit`
+
+```bash
+brew install cmake ninja pkgconf qt mpv meson nasm libass libplacebo little-cms2 luajit
+```
+
+Xcode のバージョンが macOS SDK より古いと、C++ 標準ライブラリのヘッダーでコンパイルが止まります。その場合は Command Line Tools のコンパイラを使ってください。
+
+```bash
+export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+```
+
+### SDKなしビルド
+
+```bash
+cmake -S . -B build-mac -G Ninja \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qt)" \
+  -DFRAMEBRIDGE_WITH_NDI=OFF \
+  -DFRAMEBRIDGE_WITH_SYPHON=OFF
+
+cmake --build build-mac
+ctest --test-dir build-mac --output-on-failure
+open build-mac/WebFrameBridge.app
+```
+
+ローカル開発では Homebrew の `mpv`（libmpv）にリンクします。Homebrew の FFmpeg は GPL 構成なので、このビルドをそのまま配布しないでください。公開ZIPは [macOS公開ZIP](#macos公開zip) の手順で作ります。
+
+### NDI / Syphon ありビルド
+
+Syphon.framework は公式ソースの固定コミットからビルドします。成果物は `.deps/syphon/` に置かれ、ソースアーカイブと `License.txt` も保存されます。`xcodebuild` を使うので Xcode が必要です。このscriptを実行するときは `DEVELOPER_DIR` を Command Line Tools に向けないでください。
+
+```bash
+scripts/fetch-syphon-macos.sh
+```
+
+NDI SDK for Apple はインストーラーで `/Library/NDI SDK for Apple` に入れるか、任意の場所に展開して `NDI_ROOT` で指定します。CMake は `include/` と `lib/macOS/` を探します。
+
+```bash
+cmake -S . -B build-mac -G Ninja \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qt)" \
+  -DFRAMEBRIDGE_WITH_NDI=ON \
+  -DFRAMEBRIDGE_WITH_SYPHON=ON \
+  -DNDI_ROOT="/Library/NDI SDK for Apple"
+
+cmake --build build-mac
+ctest --test-dir build-mac --output-on-failure
+```
+
+ビルド時に必要なのは NDI SDK のヘッダーだけです。実行時は次の順で `libndi.dylib` を探します。
+
+1. 環境変数 `FRAMEBRIDGE_NDI_RUNTIME` で指定したファイル
+2. `WebFrameBridge.app/Contents/Frameworks/`（NDI同梱ZIP）
+3. 環境変数 `NDI_RUNTIME_DIR_V6` のフォルダと、`NDI_ROOT` などで指定した NDI SDK の `lib/macOS/`
+4. `/usr/local/lib/`（NDI Tools や NDI runtime のインストール先）
+5. `/Library/NDI SDK for Apple/lib/macOS/`
+
+NDI の送信には macOS のローカルネットワーク許可が必要です。`Info.plist` に `NSLocalNetworkUsageDescription` と `NSBonjourServices`（`_ndi._tcp`）を入れているので、初回の NDI 出力時に許可ダイアログが出ます。
+
+### macOS用 LGPL FFmpeg / libmpv runtime
+
+```bash
+scripts/build-lgpl-runtimes-macos.sh
+```
+
+このscriptは Windows 版と同じ FFmpeg `n7.1.5` と mpv `v0.41.0` をビルドし、`third_party_build/lgpl-runtimes/macos-<arch>/` に置きます。
+
+- FFmpeg は `--disable-gpl --disable-nonfree --disable-autodetect` で、macOS 標準のフレームワーク（VideoToolbox、AudioToolbox、AVFoundation など）だけを有効にする
+- libmpv は `-Dgpl=false` でビルドし、libass、libplacebo、LuaJIT などは Homebrew のものを使う。X11、SDL2、PulseAudio など macOS アプリに不要な機能は無効にする。VideoToolbox のハードウェアデコードに必要なため Cocoa と Swift は有効にする（Swift runtime は macOS に含まれる）
+- FFmpeg に埋め込まれる configure の文字列からローカルのパスを取り除く
+- `ffmpeg -L` が LGPL 表示であること、GPL / nonfree の configure flag がないこと、libmpv が Homebrew の FFmpeg ではなく自前の FFmpeg を参照することを確認する
+- `runtime-manifest.json` に tag、commit、configure / Meson options、SHA-256 を保存する
+
+### macOS公開ZIP
+
+同梱する yt-dlp と Node.js を `.deps/` に取得します。どちらも公式の SHA-256 で照合し、Node.js は Node.js プロジェクトの署名も確認します。
+
+```bash
+scripts/fetch-yt-dlp-macos.sh
+scripts/fetch-node-macos.sh
+```
+
+```bash
+scripts/package-public-release-macos.py \
+  --build-dir build-mac \
+  --package-name WebFrameBridge-v1.1.7-macos-arm64 \
+  --source-package-name WebFrameBridge-v1.1.7-macos-lgpl-runtime-source
+
+scripts/collect-third-party-sources-macos.py \
+  --package-dir dist/WebFrameBridge-v1.1.7-macos-arm64 \
+  --package-name WebFrameBridge-v1.1.7-macos-third-party-source
+```
+
+package script は次を行います。
+
+- `build-mac` が NDI と Syphon を有効にしてビルドされていることを確認する（`--allow-missing-outputs` で省略可）
+- `macdeployqt` で Qt を同梱し、Qt Multimedia の FFmpeg backend を削除する（Qt Multimedia は macOS 標準の Darwin backend を使う）
+- LGPL 版の libmpv / FFmpeg、`ffmpeg`、yt-dlp、Node.js、Syphon.framework を `WebFrameBridge.app` に入れる
+- Homebrew 由来のライブラリを `Contents/Frameworks/` にコピーし、formula、バージョン、ライセンス、ソースURLを記録する。GPL のみのライセンスや、x264 / x265 / xvid、Homebrew の FFmpeg が混ざっていれば失敗する
+- ビルド環境のパス（ホームディレクトリ、リポジトリの場所、`.release-forbidden-strings.txt` に書いた文字列）が残っていれば失敗する
+- macdeployqt が入れる Qt プラグインのうち、使わないもの（GPL-3.0 のみの Qt Virtual Keyboard、Qt WebEngine 由来の PDF プラグイン、GLib のネットワーク情報プラグイン）を削除する
+- ad hoc 署名をする。Apple の公証（notarization）は行わない
+
+アプリが動く最小の macOS は、同梱したライブラリのうち最も新しい要求バージョンになり、`Info.plist` の `LSMinimumSystemVersion` に書き込まれます。Homebrew のライブラリはインストールした macOS 向けにビルドされているので、古い macOS で動かしたい場合は、その macOS の Mac でパッケージを作ってください。
+
+collect script は、同梱した Homebrew パッケージのうちコピーレフトのもの（Qt を含む）のソース、yt-dlp に含まれる mutagen / certifi のソース、Node.js のソースを集めます。Homebrew のソースは `brew fetch --build-from-source` で取得するため、パッケージ作成後に `brew upgrade` すると版が合わなくなり失敗します。その場合はパッケージを作り直してください。
+
+主な成果物:
+
+- `dist/WebFrameBridge-v1.1.7-macos-arm64.zip`
+- `dist/WebFrameBridge-v1.1.7-macos-lgpl-runtime-source.zip`
+- `dist/WebFrameBridge-v1.1.7-macos-third-party-source.zip`
+
+ZIPの中身は `WebFrameBridge.app`、`START_HERE.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` です。公証していないため、初回は Finder で Control キーを押しながらクリックして「開く」を選ぶ必要があります。手順は `START_HERE.txt` に書いています。
+
+### macOS NDI同梱ZIP
+
+Windows と同じく、NDI SDK の再配布条件を確認できた場合だけ作成・公開します。
+
+```bash
+scripts/package-public-release-macos.py \
+  --build-dir build-mac \
+  --package-name WebFrameBridge-v1.1.7-macos-arm64-ndi \
+  --include-ndi-runtime \
+  --ndi-runtime "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib" \
+  --ndi-license-dir "/Library/NDI SDK for Apple" \
+  --skip-source-archive
+```
+
+NDI同梱ZIPには次を追加します。
+
+- `WebFrameBridge.app/Contents/Frameworks/libndi.dylib`
+- `licenses/NDI/NDI SDK License Agreement.pdf`
+- `licenses/NDI/libndi_licenses.txt`
+
+`libndi.dylib` は NDI の署名を残したまま同梱し、`/usr/local/lib` などのシステムの場所にはインストールしません。

@@ -30,7 +30,7 @@ SDKなしの動作確認だけなら、スタブビルドでも起動できま�
 8. `Position` バーをクリックまたはドラッグすると、その位置へseekします。
 9. `Position` バーにカーソルを合わせると、その位置のサムネイルが表示されます。
 
-`Audio output` をOFFにすると、mpvのローカル音声再生をミュートします。Spout2は映像専用です。NDI音声送信はmpv render経路では未接続です。
+`Audio output` をOFFにすると、mpvのローカル音声再生をミュートします。Spout2とSyphonは映像専用です。NDI音声送信はmpv render経路では未接続です。
 
 ライセンス情報は `Help` → `Licenses...` から確認できます。WebFrameBridge本体のApache-2.0本文、third-party notices、source offer、各ライセンス本文をアプリ内に埋め込んで表示します。
 
@@ -42,14 +42,16 @@ SDKなしの動作確認だけなら、スタブビルドでも起動できま�
 | `NDI` | NDI映像 | Windows / Linux / macOS |
 | `Spout2` | Spout2映像 | Windowsのみ |
 | `NDI + Spout2` | NDI映像 + Spout2映像 | Spout2はWindowsのみ |
+| `Syphon` | Syphon映像 | macOSのみ |
+| `NDI + Syphon` | NDI映像 + Syphon映像 | SyphonはmacOSのみ |
 
-Linux/macOSでSpout2を選んだ場合、アプリは警告を出し、クラッシュせずに動作を続けます。`NDI + Spout2` を選んだ場合はSpout2を無効化し、NDIの出力だけを続けます。
+Spout2はWindows、SyphonはmacOSで使う、同じPC内のGPUテクスチャ共有です。対応していないOSでSpout2やSyphonを選んだ場合、アプリは警告を出し、クラッシュせずにPreviewとして動作を続けます。`NDI + Spout2` や `NDI + Syphon` を選んだ場合は、対応していない側を無効化し、NDIの出力だけを続けます。
 
 ## OBSで受信する
 
 ### NDI
 
-1. WebFrameBridgeで `Output` を `NDI` または `NDI + Spout2` にします。
+1. WebFrameBridgeで `Output` を `NDI`、`NDI + Spout2`、`NDI + Syphon` のいずれかにします。
 2. `Name` にOBSで見つけやすい名前を入れます。
 3. `Load` して `Play` します。
 4. OBSでNDI Sourceを追加し、WebFrameBridgeのソース名を選びます。
@@ -60,12 +62,16 @@ Linux/macOSでSpout2を選んだ場合、アプリは警告を出し、クラッ
 
 NDI出力にはNDI runtimeが必要です。標準版ZIPにはNDI runtimeが入っていないので、NDI公式のNDI Runtime（またはNDI Tools）をインストールしてください。WebFrameBridgeは、NDI Runtimeのインストーラーが設定する環境変数 `NDI_RUNTIME_DIR_V6` からインストール先を見つけます。
 
+macOSでは、NDI ToolsまたはNDI Runtimeのインストール先（`/usr/local/lib/libndi.dylib`）と、NDI SDK for Appleの `lib/macOS/` を探します。
+
+macOSで初めてNDI出力を始めると、「ローカルネットワーク上のデバイスの検出」を許可するか尋ねられます。許可しないとOBSなどの受信側からソースが見えません。あとから変更する場合は、システム設定の「プライバシーとセキュリティ」→「ローカルネットワーク」でWebFrameBridgeをオンにしてください。
+
 メニューの `Tools` → `NDI Runtime...` で、見つかったNDI runtimeのバージョンと場所、実際に使うruntimeを確認できます。
 
 - アプリ同梱のruntimeとインストール済みのruntimeが両方ある場合は、バージョンが新しいほうを使います
-- `Download NDI Runtime...` を押すと、NDI公式のNDI Runtimeインストーラーの配布ページ（`http://ndi.link/NDIRedistV6`）をブラウザで開きます。インストール時にNDIのライセンスへの同意が必要です
+- `Download NDI Runtime...` を押すと、NDI公式のNDI Runtimeインストーラーの配布ページ（Windowsは `http://ndi.link/NDIRedistV6`、macOSは `http://ndi.link/NDIRedistV6Apple`）をブラウザで開きます。インストール時にNDIのライセンスへの同意が必要です
 - NDI runtimeをインストールまたは更新したあとは、WebFrameBridgeを再起動してください
-- 環境変数 `FRAMEBRIDGE_NDI_RUNTIME` にDLLの絶対パスを指定すると、バージョンに関係なくそのruntimeを使います
+- 環境変数 `FRAMEBRIDGE_NDI_RUNTIME` にDLL（macOSでは `libndi.dylib`）の絶対パスを指定すると、バージョンに関係なくそのruntimeを使います
 
 ### Spout2
 
@@ -75,6 +81,15 @@ NDI出力にはNDI runtimeが必要です。標準版ZIPにはNDI runtimeが入�
 4. OBSでSpout2 Sourceを追加し、WebFrameBridgeのソース名を選びます。
 
 ソースが見つからない場合は、`build-real` を使っているか、出力名が自動採番されていないか、OBS側でソース一覧を再選択できるかを確認してください。
+
+### Syphon
+
+1. macOSで `WebFrameBridge.app` を起動します。
+2. `Output` を `Syphon` または `NDI + Syphon` にします。
+3. `Name` を設定し、`Load` して `Play` します。
+4. OBSで「Syphon Client」ソースを追加し、`WebFrameBridge` のサーバーから出力名を選びます。
+
+Syphonは受信側が接続しているあいだだけフレームを送ります。ソースが一覧に出ない場合は、OBS側でソース一覧を再読み込みしてください。
 
 ## CLI例
 
@@ -102,6 +117,12 @@ NDIとSpout2へ同時送信:
 .\build-real\WebFrameBridge.exe --url "https://example.com/video.mp4" --name "ProgramBoth" --output ndi-spout --width 1920 --height 1080 --fps 30 --autoplay --audio on
 ```
 
+macOSでNDIとSyphonへ同時送信:
+
+```bash
+./build-mac/WebFrameBridge.app/Contents/MacOS/WebFrameBridge --url "https://example.com/video.mp4" --name "ProgramMac" --output ndi-syphon --width 1920 --height 1080 --fps 30 --autoplay
+```
+
 ループ再生、音声OFF:
 
 ```powershell
@@ -112,7 +133,7 @@ CLI引数:
 
 - `--url <url>`
 - `--name <source name>`
-- `--output preview|ndi|spout|ndi-spout`
+- `--output preview|ndi|spout|ndi-spout|syphon|ndi-syphon`
 - `--width <pixels>`
 - `--height <pixels>`
 - `--fps <rate>`
@@ -120,7 +141,7 @@ CLI引数:
 - `--loop`
 - `--audio on|off`
 
-`--output` は `spout2`、`both`、`all`、`ndi+spout` などの別名も受け付けます。
+`--output` は `spout2`、`both`、`all`、`ndi+spout`、`ndi+syphon` などの別名も受け付けます。`both` と `all` は `ndi-spout` の意味です。
 
 ## YouTube URL
 
@@ -176,14 +197,15 @@ Qtの `bin` を `PATH` に追加するか、次を実行します。
 windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 ```
 
-### OBSでNDI/Spout2が見えない
+### OBSでNDI/Spout2/Syphonが見えない
 
 - `build-real\WebFrameBridge.exe` を使っているか確認します。
 - `Output` が `Preview` になっていないか確認します。
 - `Name` が自動採番されていないか、アプリ下部の出力ステータスを確認します。
 - OBS側でソース一覧を再選択、またはOBSを再起動します。
 - NDI runtime、OBS NDI plugin、Spout2 pluginが導入済みか確認します。NDI runtimeは `Tools` → `NDI Runtime...` で確認できます。
-- Spout2はWindowsのみです。
+- Spout2はWindowsのみ、SyphonはmacOSのみです。
+- macOSでNDIが見えない場合は、ローカルネットワークの許可を確認します（[NDI runtime](#ndi-runtime) 参照）。
 - ログにNDI/Spout2 sender開始や警告が出ていないか確認します。
 
 ### 画面が黒い、または途中で止まる
@@ -192,6 +214,14 @@ windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 - HLSやYouTubeの場合は、ffmpeg/yt-dlpの解決に失敗していないかログを確認します。
 - 解像度やFPSを下げて負荷を落とします。
 - OBS側のバッファ設定や低遅延設定を見直します。
+
+### macOSで「開発元を検証できません」と表示される
+
+公開ZIPのアプリはad hoc署名で、Appleの公証（notarization）を受けていません。Finderで `WebFrameBridge.app` をControlキーを押しながらクリックし、「開く」を選んでください。それでも開けない場合は、次を実行します。
+
+```bash
+xattr -dr com.apple.quarantine /Applications/WebFrameBridge.app
+```
 
 ### seekやサムネイルが使えない
 

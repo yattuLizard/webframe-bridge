@@ -7,6 +7,11 @@ Each Windows release publishes two source ZIPs beside the binary ZIPs:
 - `WebFrameBridge-v<version>-lgpl-runtime-source.zip`: FFmpeg and mpv sources with build logs and the runtime manifest, the bundled yt-dlp source, and the MSYS2 source packages of the LGPL/GPL-licensed runtime dependencies
 - `WebFrameBridge-v<version>-third-party-source.zip`: the Qt module sources, the GCC runtime sources from both toolchains, and the copyleft Python packages inside `yt-dlp.exe`. `SOURCES.md` in that ZIP lists what each archive corresponds to, its SHA-256, and how it was verified
 
+Each macOS release publishes two source ZIPs beside the macOS binary ZIPs:
+
+- `WebFrameBridge-v<version>-macos-lgpl-runtime-source.zip`: the FFmpeg and mpv sources with the runtime manifest, the bundled yt-dlp source, and the Syphon-Framework source of the pinned commit
+- `WebFrameBridge-v<version>-macos-third-party-source.zip`: in `homebrew-sources/`, the source archives of the bundled Homebrew formulae under copyleft licenses (the Qt modules among them); in `yt-dlp-components/`, the copyleft Python packages inside `yt-dlp_macos`; and in `node/`, the Node.js source. `SOURCES.json` and `README.txt` in that ZIP list each archive with its version, license, upstream URL, and SHA-256
+
 ## Written offer
 
 For at least three years after the last distribution of a WebFrameBridge binary release, the WebFrameBridge maintainer will provide the complete corresponding source code of every GPL-, LGPL-, or MPL-licensed component included in that release, for no more than the cost of physically performing the source distribution. To request it, open an issue at <https://github.com/yattuLizard/webframe-bridge/issues> and name the release version and the component.
@@ -118,6 +123,18 @@ Apache-2.0 license. WebFrameBridge does not bundle NDI Tools. The terms that
 apply to the NDI components are listed in `licenses/NDI-Runtime-Notice.txt`.
 
 NDI SDK information: <https://ndi.video/for-developers/ndi-sdk/>
+
+## macOS package
+
+The macOS package keeps every LGPL-covered library as a separate file in `WebFrameBridge.app/Contents/Frameworks/`, and the application loads them through `@rpath`. Users may replace the Qt frameworks, `libmpv.2.dylib`, the FFmpeg libraries, and the Homebrew libraries with ABI-compatible builds. Replacing a library invalidates the ad hoc code signature; sign the app again afterwards, for example with `codesign --force --deep --sign - WebFrameBridge.app`.
+
+- FFmpeg and libmpv: built by `scripts/build-lgpl-runtimes-macos.sh` from the tags recorded in `runtime-manifest.json`, with `--disable-gpl --disable-nonfree` and `-Dgpl=false`. Sources: the macOS LGPL runtime source ZIP
+- Qt: the unmodified Homebrew Qt binaries. Sources: `homebrew-sources/` in the macOS third-party source ZIP, matching the versions in `licenses/Homebrew/BUNDLED-PACKAGES.txt`
+- Homebrew runtime dependencies: the unmodified Homebrew bottles, except that the package script rewrites their install names to `@rpath` and signs them again. Sources of the copyleft formulae: `homebrew-sources/` in the macOS third-party source ZIP. Each formula's upstream source URL is listed in `licenses/Homebrew/BUNDLED-PACKAGES.txt`
+- Syphon.framework (BSD-3-Clause): built by `scripts/fetch-syphon-macos.sh` from <https://github.com/Syphon/Syphon-Framework> at the commit recorded in `package-verification.json`
+- yt-dlp (`yt-dlp_macos`, GPL-3.0-or-later): `yt-dlp/yt-dlp-<version>.tar.gz` in the macOS LGPL runtime source ZIP; the copyleft Python packages inside it are in `yt-dlp-components/` of the macOS third-party source ZIP
+- Node.js: `node/node-v<version>.tar.gz` in the macOS third-party source ZIP
+- NDI runtime (`libndi.dylib`, NDI-enabled package only): proprietary, not part of this source offer
 
 ## FFmpeg command-line executable
 

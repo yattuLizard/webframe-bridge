@@ -85,7 +85,7 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, QString* e
     const QCommandLineOption versionOption = parser.addVersionOption();
     const QCommandLineOption urlOption(QStringList() << QStringLiteral("url"), QStringLiteral("URL to load at startup."), QStringLiteral("url"));
     const QCommandLineOption nameOption(QStringList() << QStringLiteral("name"), QStringLiteral("Output source name."), QStringLiteral("name"));
-    const QCommandLineOption outputOption(QStringList() << QStringLiteral("output"), QStringLiteral("Output type: preview, ndi, spout, or ndi-spout."), QStringLiteral("type"));
+    const QCommandLineOption outputOption(QStringList() << QStringLiteral("output"), QStringLiteral("Output type: preview, ndi, spout, ndi-spout, syphon, or ndi-syphon."), QStringLiteral("type"));
     const QCommandLineOption widthOption(QStringList() << QStringLiteral("width"), QStringLiteral("Output width in pixels."), QStringLiteral("px"));
     const QCommandLineOption heightOption(QStringList() << QStringLiteral("height"), QStringLiteral("Output height in pixels."), QStringLiteral("px"));
     const QCommandLineOption fpsOption(QStringList() << QStringLiteral("fps"), QStringLiteral("Output frame rate."), QStringLiteral("fps"));
@@ -126,7 +126,7 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, QString* e
         const auto parsedOutput = outputTypeFromString(parser.value(outputOption));
         if (!parsedOutput.has_value()) {
             if (errorMessage) {
-                *errorMessage = QStringLiteral("--output must be preview, ndi, spout, or ndi-spout.");
+                *errorMessage = QStringLiteral("--output must be preview, ndi, spout, ndi-spout, syphon, or ndi-syphon.");
             }
             return result;
         }
