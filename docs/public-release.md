@@ -62,6 +62,8 @@ Spout2 runtime（`SpoutLibrary.dll`）は BSD 2-Clause なので、ライセン�
 
 公開 ZIP は開発ディレクトリを丸ごと圧縮せず、`scripts/package-public-release-windows.ps1` が作る staging 内容だけを圧縮します。
 
+`windeployqt` は `--no-system-d3d-compiler --no-opengl-sw` で実行し、`D3Dcompiler_47.dll`（Windows 10 以降に標準で入っている）と Mesa のソフトウェア OpenGL（`opengl32sw.dll`）は同梱しません。
+
 ## LGPL runtime gate
 
 公開 ZIP に入れる FFmpeg と libmpv は、`scripts/build-lgpl-runtimes-windows.ps1` で LGPL 構成として自前ビルドした runtime だけを使います。
@@ -101,7 +103,7 @@ Package script は MSYS2 の pacman データベースから、同梱した各 D
 - `package-verification.json` の `msys2_packages` と、各依存 DLL の `msys2_package` / `msys2_version` に記録する
 - ライセンスに LGPL / GPL を含むパッケージ（GCC runtime を除く）のソースパッケージを `third_party_build\msys2-sources` にキャッシュし、source ZIP の `msys2-sources/` に入れる。キャッシュにない場合は `https://repo.msys2.org/mingw/sources/` から取得する
 
-GCC runtime（`libstdc++-6.dll`、`libgcc_s_seh-1.dll`）の MSYS2 ソースパッケージは、runtime source ZIP ではなく third-party source ZIP の `gcc-msys2/` に入れます（約 100MB と大きいため）。
+GCC runtime（`libstdc++-6.dll`、`libgcc_s_seh-1.dll`）の MSYS2 ソースパッケージは約 100MB と大きいため、runtime source ZIP ではなく third-party source ZIP の `gcc-msys2/` に入れます。
 
 LGPL runtime を作り直していない場合、source ZIP の中身は前回 Release と同じでかまいません。ただし asset は今回の `<version>` の名前で作り直します。
 
@@ -115,8 +117,7 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 .\scripts\fetch-yt-dlp-windows.ps1
 ```
 
-`fetch-yt-dlp-windows.ps1` は最新の `yt-dlp.exe` を `.deps\yt-dlp\` に、同じバージョンの `yt-dlp.tar.gz` と `THIRD_PARTY_LICENSES.txt` を `.deps\yt-dlp\source\<yt-dlp version>\` に保存し、公式の `SHA2-256SUMS` と照合します。`.deps\yt-dlp\yt-dlp.exe -U` で更新した場合は、`-Version <yt-dlp version> -SourceOnly` を付けて実行し、ソースとライセンス一覧だけを取得します。Package script は同梱する `yt-dlp.exe` のバージョンのソースが見つからない場合は失敗します。
-
+`fetch-yt-dlp-windows.ps1` は最新の `yt-dlp.exe` を `.deps\yt-dlp\` に、同じバージョンの `yt-dlp.tar.gz` と `THIRD_PARTY_LICENSES.txt` を `.deps\yt-dlp\source\<yt-dlp version>\` に保存し、公式の `SHA2-256SUMS` と照合します。`.deps\yt-dlp\yt-dlp.exe -U` で更新した場合は、`fetch-yt-dlp-windows.ps1` に `-Version <yt-dlp version> -SourceOnly` を付けて実行し、ソースとライセンス一覧だけを取得します。同梱する `yt-dlp.exe` と同じバージョンのソースが見つからない場合、Package script は失敗します。
 
 - Package script は `-YtDlpPath` を省略すると `.deps\yt-dlp\yt-dlp.exe` を使う。ただし環境変数 `FRAMEBRIDGE_YTDLP` が設定されている場合はそちらが優先されるので、Release 作業では未設定にしておく。`-YtDlpPath` を指定する場合は絶対パスで書く
 - 事前に `.deps\yt-dlp\yt-dlp.exe --version` を実行し、yt-dlp の最新 Release と一致することを確認する
@@ -125,16 +126,14 @@ YouTube 側の仕様変更により、古い yt-dlp では YouTube を再生で�
 
 ### Node.js（yt-dlp 用の JavaScript 実行環境）
 
-現在の yt-dlp は、YouTube の JavaScript の課題を解くために JavaScript 実行環境を必要とします。実行環境がない PC では、多くの形式が取得できず、再生が `HTTP 403` で失敗します。そのため公式の Node.js（LTS）を `app/node/node.exe` に同梱し、アプリは yt-dlp を起動するときに `--js-runtimes node:<パス>` で渡します。
+現在の yt-dlp は、YouTube の JavaScript チャレンジを解くために JavaScript 実行環境を必要とします。実行環境がない PC では多くの形式が取得できず、再生が `HTTP 403` で失敗します。そのため公式の Node.js（LTS）を `app/node/node.exe` に同梱し、アプリは yt-dlp を起動するときに、Node.js のパスを `--js-runtimes node:<パス>` で渡します。
 
-Deno ではなく Node.js を使うのは、Node.js の公式配布物に、同梱しているすべての第三者部品（V8、ICU、OpenSSL、libuv など）のライセンスをまとめた `LICENSE` が付いており、公式のソースアーカイブにもそれらの部品がすべて含まれているためです。
+Deno ではなく Node.js を使うのは、Node.js の公式配布物に、Node.js が組み込んでいるすべての第三者部品（V8、ICU、OpenSSL、libuv など）のライセンスをまとめた `LICENSE` が付いており、公式のソースアーカイブにもそれらの部品がすべて含まれているためです。
 
-- `scripts/fetch-node-windows.ps1` は最新の Node.js LTS を `.deps\node\` に取得し、公式の `SHASUMS256.txt` との照合と、OpenJS Foundation の署名の確認を行う。`LICENSE` と `SHASUMS256.txt` は `.deps\node\source\<version>\` に保存する
+- `scripts/fetch-node-windows.ps1` は最新の Node.js LTS を `.deps\node\` に取得し、公式の `SHASUMS256.txt` と照合し、OpenJS Foundation の署名を確認する。`LICENSE` と `SHASUMS256.txt` は `.deps\node\source\<version>\` に保存する
 - Package script は `node.exe` を検証済みの公式配布物と照合し、署名を確認してから同梱する。`licenses/node/LICENSE` を入れ、`package-verification.json` の `node` に記録する
 - third-party source ZIP の `node/` に、同じバージョンの Node.js ソース（`node-v<version>.tar.xz`）を入れる。公式の `SHASUMS256.txt` と照合する
 - 動作確認は、開発用の Node.js や Deno が PATH にない状態（例: PATH を Windows 標準のフォルダだけにする）で行う
-
-`windeployqt` は `--no-system-d3d-compiler --no-opengl-sw` で実行し、`D3Dcompiler_47.dll`（Windows 10 以降に標準で入っている）と Mesa のソフトウェア OpenGL（`opengl32sw.dll`）は同梱しません。
 
 ## Package commands
 
@@ -179,11 +178,11 @@ NDI 同梱版:
 
 NDI runtime は Vizrt NDI AB の独自ライセンス（NDI License Agreement）で提供されており、WebFrameBridge の Apache-2.0 では配布できません。そのため NDI 同梱版は標準版と別 ZIP にします。
 
-NDI 同梱 ZIP を配布する場合は、Release ごとに NDI SDK/runtime の最新の再配布条件を確認したうえで、次を満たします。
-
 NDI SDK のライセンスは、配布時点で入手できる**最新の NDI SDK** を使うことを求めています。Release の前に NDI の [Release Notes](https://docs.ndi.video/all/getting-started/release-notes) で最新版を確認し、手元の NDI SDK と NDI runtime が最新でなければ更新してから `build-release` をビルドし直します。同梱する `Processing.NDI.Lib.x64.dll` のバージョンは、エクスプローラーのプロパティなどで確認します。
 
 NDI SDK のライセンスは、NDI を使う製品を配布するときに、NDI 部分について改変・リバースエンジニアリングの禁止、保証と責任の否認、輸出規制の遵守、NDI の著作権表示などを含む条件で配布することも求めています。これらは `licenses/NDI-Runtime-Notice.txt` の「Terms that apply to the NDI components」に記載し、標準版と NDI 同梱版の両方に同梱しています。
+
+NDI 同梱 ZIP を配布する場合は、Release ごとに NDI SDK/runtime の最新の再配布条件を確認したうえで、次を満たします。
 
 アプリ/文書側の条件:
 
@@ -233,9 +232,11 @@ ZIP 作成後に次を確認します。
 - NDI 同梱 ZIP は NDI DLL、NDI ライセンス文書、`NDI-Runtime-Notice.txt` を含んでいる
 - NDI 同梱 ZIP の `package-verification.json` で `ndi_runtime.included` が `true` である
 - LGPL runtime source ZIP と third-party source ZIP を Release asset として同時に置く
-- 公開テキストにローカル絶対パスやユーザー名が残っていない。Package script は、ユーザープロファイルのパスと、Git で管理しない `.release-forbidden-strings.txt`（1 行に 1 つ）または環境変数 `FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS`（`;` 区切り）に書いた文字列が、staging と source ZIP のどのファイルにも含まれていないことを検査する。テキストファイルではリポジトリの場所も検査する。禁止文字列そのものは、リポジトリにコミットしない
+- 公開テキストにローカル絶対パスやユーザー名が残っていない
 - `package-verification.json` の `files` に、最終的に ZIP に入るすべてのファイルの SHA-256 が記録されている
 - 展開した ZIP から、開発用ツールが PATH にない状態で起動し、YouTube URL を読み込んで再生できる
+
+ローカル絶対パスとユーザー名は Package script も検査します。検査するのは、ユーザープロファイルのパスと、Git で管理しない `.release-forbidden-strings.txt`（1 行に 1 つ）または環境変数 `FRAMEBRIDGE_RELEASE_FORBIDDEN_STRINGS`（`;` 区切り）に書いた文字列が、staging と source ZIP のどのファイルにも含まれていないことです。テキストファイルではリポジトリの場所も検査します。禁止文字列そのものは、リポジトリにコミットしません。
 
 ## Release note に書くこと
 

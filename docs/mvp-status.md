@@ -19,6 +19,11 @@
 - mpvによるローカル音声再生とミュート/音量制御
 - MP4 URL / HLS URLの再生
 - YouTube URLをmpvのytdl hookから `yt-dlp` / `youtube-dl` でCookieなし再生する暫定対応
+- yt-dlpにJavaScript実行環境として同梱のNode.jsを `--js-runtimes` で渡すYouTube再生
+- `Tools` → `Check yt-dlp Updates...` によるyt-dlpの更新確認と自己更新
+- インストール済みNDI runtimeの検出と、`Tools` → `NDI Runtime...` によるバージョンと場所の表示
+- `Help` → `Licenses...` によるライセンス文書の表示
+- `scripts/package-public-release-windows.ps1` によるWindows x64向け公開ZIP（標準版、NDI同梱版）とsource ZIPの作成
 - 再生位置バーのクリック/ドラッグseek
 - 再生位置バーのホバーサムネイル表示
 - GUI操作:
@@ -47,7 +52,7 @@
 - Cookieや認証が必要なYouTube URLは、Cookieを使わない方針の範囲では再生できない場合があります。
 - Spout2はWindows専用です。Spout2音声出力はありません。
 - ffmpegはホバーサムネイル生成と旧キャプチャ実装に残っています。
-- インストーラや配布パッケージは未実装です。
+- インストーラは未実装です。配布パッケージはWindows x64向けのZIPだけです。
 
 ## 確認済みコマンド
 
@@ -68,5 +73,5 @@ windeployqt --compiler-runtime --force build-real\WebFrameBridge.exe
 1. NDI音声をmpv render経路へ接続する方式を決める。
 2. NDI receiver / Spout2 receiverを使った手動確認手順を、環境別の検証メモとして蓄積する。
 3. PBO readback頻度、FBOサイズ、Spout2 invert設定を実機OBSで調整する。
-4. Windows/macOS/Linux向けの配布パッケージを作成する。
+4. macOS/Linux向けの配布パッケージを作成する。
 5. Cookieを使わない範囲で、認証が絡むURLの扱い方針を整理する。

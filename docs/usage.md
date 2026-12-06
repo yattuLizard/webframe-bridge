@@ -32,7 +32,7 @@ SDKなしの動作確認だけなら、スタブビルドでも起動できま�
 
 `Audio output` をOFFにすると、mpvのローカル音声再生をミュートします。Spout2は映像専用です。NDI音声送信はmpv render経路では未接続です。
 
-ライセンス情報は `Help` > `Licenses...` から確認できます。WebFrameBridge本体のApache-2.0本文、third-party notices、source offer、各ライセンス本文をアプリ内に埋め込んで表示します。
+ライセンス情報は `Help` → `Licenses...` から確認できます。WebFrameBridge本体のApache-2.0本文、third-party notices、source offer、各ライセンス本文をアプリ内に埋め込んで表示します。
 
 ## 出力方式
 
@@ -130,9 +130,13 @@ YouTube URLはmpvのytdl hookから `yt-dlp` または `youtube-dl` を使って
 
 - `yt-dlp` がインストールされているか
 - `yt-dlp` が古くないか
-- `app\node\node.exe` があるか。yt-dlpはYouTubeの解析にJavaScript実行環境（Node.js）を使います。見つからないと多くの形式が取得できず、`HTTP 403` で失敗します。公開ZIPには同梱しています。別の場所のNode.jsを使う場合は環境変数 `FRAMEBRIDGE_NODE` に `node.exe` の絶対パスを、Denoを使う場合は `FRAMEBRIDGE_DENO` に `deno.exe` の絶対パスを指定します
+- `app
+ode
+ode.exe` があるか
 - 対象URLがログイン、年齢確認、地域制限、メンバー限定などCookieや認証を要求していないか
 - 必要に応じて `FRAMEBRIDGE_YTDLP_EXTRACTOR_ARGS` でCookieを使わない範囲のextractor設定を渡せるか
+
+yt-dlpはYouTubeの解析にJavaScript実行環境（Node.js）を使います。見つからないと多くの形式が取得できず、`HTTP 403` で失敗します。公開ZIPには同梱しています。別の場所のNode.jsを使う場合は環境変数 `FRAMEBRIDGE_NODE` に `node.exe` の絶対パスを、Denoを使う場合は `FRAMEBRIDGE_DENO` に `deno.exe` の絶対パスを指定します。
 
 ### yt-dlpの更新
 

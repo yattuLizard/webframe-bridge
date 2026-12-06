@@ -8,7 +8,7 @@
 - Qt 6 の MinGW 64-bit build
 - MinGW toolchain
 - Windowsで実出力を使う場合: NDI SDK / runtime、Spout2 SDK / runtime
-- 公開ZIPを作る場合: MSYS2 MinGW64、LGPL構成で自前ビルドした FFmpeg / libmpv、`windeployqt.exe`
+- 公開ZIPを作る場合: MSYS2 MinGW64、LGPL構成で自前ビルドした FFmpeg / libmpv、`windeployqt.exe`、`.deps\` に取得した yt-dlp と Node.js
 
 SDKなしでもスタブ出力としてビルドできます。
 
@@ -61,13 +61,23 @@ WebFrameBridge は実行時に NDI runtime の `Processing.NDI.Lib.x64.dll` を�
 
 ## Windows標準ZIP
 
-標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、license / notice / source offerを含めます。展開後はZIP直下の `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。
+標準ZIPはNDI runtimeを同梱しません。Qt runtime、LGPL FFmpeg / libmpv、Spout2 runtime、yt-dlp、Node.js、license / notice / source offerを含めます。展開後はZIP直下の `Start-WebFrameBridge.cmd` を起動してください。アプリ本体は `app\WebFrameBridge.exe` です。
+
+先に、同梱する yt-dlp と Node.js を `.deps\` に取得します。`fetch-yt-dlp-windows.ps1` は最新の `yt-dlp.exe` と、同じバージョンのソースとライセンス一覧を取得します。Package script は、同梱する `yt-dlp.exe` と同じバージョンのソースがないと失敗します。詳しくは [公開配布ポリシー](public-release.md#yt-dlp) を参照してください。
+
+```powershell
+.\scripts\fetch-yt-dlp-windows.ps1
+.\scripts\fetch-node-windows.ps1
+```
 
 ```powershell
 .\scripts\package-public-release-windows.ps1 `
   -BuildDir build-release `
   -PackageName WebFrameBridge-v1.1.7-windows-x64 `
   -SourcePackageName WebFrameBridge-v1.1.7-lgpl-runtime-source
+
+.\scripts\collect-third-party-sources-windows.ps1 `
+  -PackageName WebFrameBridge-v1.1.7-third-party-source
 ```
 
 `-YtDlpPath` を省略すると、yt-dlpとして `.deps\yt-dlp\yt-dlp.exe` を同梱します。事前に `--version` で最新か確認してください。`-YtDlpPath` を指定する場合は絶対パスで書いてください。
@@ -76,8 +86,9 @@ WebFrameBridge は実行時に NDI runtime の `Processing.NDI.Lib.x64.dll` を�
 
 - `dist/WebFrameBridge-v1.1.7-windows-x64.zip`
 - `dist/WebFrameBridge-v1.1.7-lgpl-runtime-source.zip`
+- `dist/WebFrameBridge-v1.1.7-third-party-source.zip`
 
-`package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、Qt runtime、コピーしたDLL依存、Spout2、yt-dlp、NDI同梱有無、SHA-256が記録されます。
+`package-verification.json` には FFmpeg の `-L` / `-version` 出力、runtime manifest、Qt runtime、コピーしたDLL依存、Spout2、yt-dlp、Node.js、NDI同梱有無、SHA-256が記録されます。
 
 ## NDI同梱ZIP
 

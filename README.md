@@ -20,12 +20,12 @@ Windows版は [Releases](https://github.com/yattuLizard/webframe-bridge/releases
 | --- | --- |
 | `WebFrameBridge-v<version>-windows-x64.zip` | 標準版。NDI runtimeは含みません。NDI出力を使う場合は [NDI Tools / Runtime](https://ndi.video/tools/) を別途インストールしてください |
 | `WebFrameBridge-v<version>-windows-x64-ndi.zip` | NDI runtime同梱版。同梱のNDI runtimeにはNDI License Agreementが適用されます |
-| `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録 |
-| `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCCランタイム、Node.js、yt-dlp内の部品のソース |
+| `WebFrameBridge-v<version>-lgpl-runtime-source.zip` | 同梱しているFFmpeg / libmpvのソースとビルド記録、同梱yt-dlpのソース、LGPL / GPLの条項を含むMSYS2依存パッケージのソース |
+| `WebFrameBridge-v<version>-third-party-source.zip` | 同梱しているQt、GCC runtime、Node.js、`yt-dlp.exe` に入っているコピーレフトのPythonパッケージのソース |
 
-NDI runtimeのバージョンと場所は、アプリの `Tools` > `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
+NDI runtimeのバージョンと場所は、アプリの `Tools` → `NDI Runtime...` で確認でき、そこからNDI公式のNDI Runtimeインストーラーを入手できます。
 
-YouTubeが再生できなくなった場合は、アプリの `Tools` > `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のNode.jsも同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
+YouTubeが再生できなくなった場合は、アプリの `Tools` → `Check yt-dlp Updates...` から同梱のyt-dlpを更新してください。同梱している公式の `yt-dlp.exe` はGPL-3.0-or-laterで配布されています。YouTubeの解析に必要なJavaScript実行環境として、公式のNode.jsも同梱しています。詳しくは [Third-party notices](THIRD_PARTY_NOTICES.md) を参照してください。
 
 ## 利用上の注意
 
@@ -94,9 +94,9 @@ Previewのみ:
 
 ## 公開配布とライセンス
 
-WebFrameBridge本体はApache-2.0です。public binary packageには `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` を同梱します。アプリ内では `Help` > `Licenses...` からライセンス文書を確認できます。
+WebFrameBridge本体はApache-2.0です。public binary packageには `LICENSE`、`THIRD_PARTY_NOTICES.md`、`SOURCE_OFFER.md`、`licenses/`、`runtime-manifest.json`、`package-verification.json` を同梱します。アプリ内では `Help` → `Licenses...` からライセンス文書を確認できます。
 
-Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的にたどって同梱します。このときQt用MinGW runtimeとDLL名が衝突しないよう、FFmpeg/libmpv側のDLLだけを `fbstdcxx-6.dll` などのprivate alias名へ切り替えます。MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPにはQt runtime、`app/yt-dlp/yt-dlp.exe`、`app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
+Windows公開ZIPに同梱する `ffmpeg.exe` と `libmpv-2.dll` は、`scripts/build-lgpl-runtimes-windows.ps1` でLGPL構成として自前ビルドしたものだけを使います。`scripts/package-public-release-windows.ps1` は `--enable-gpl`、`--enable-nonfree`、`libx264`/`libx265`/`libxvid` などのGPL/非フリー構成や依存DLL名を検出すると失敗します。libmpv/ffmpegが必要とするMSYS2 MinGW64 DLLは再帰的にたどって同梱します。このときQt用MinGW runtimeとDLL名が衝突しないよう、FFmpeg/libmpv側のDLLだけを `fbstdcxx-6.dll` などのprivate alias名へ切り替えます。MSYS2側のlicense directoryも `licenses/MSYS2-MinGW64/` に含めます。標準ZIPにはQt runtime、`app/yt-dlp/yt-dlp.exe`、`app/node/node.exe`、`app/SpoutLibrary.dll` も含め、各ファイルのSHA-256を `package-verification.json` に記録します。
 
 配布ZIPは `NDIなし標準版` と `NDI同梱版` を分けます。開発用の `build-real` ディレクトリはそのまま公開配布物にしません。特にローカル確認用の `build-real\ffmpeg.exe` はGPLv3-or-later表示のため、公開ZIPには含めません。NDI同梱版は `app/Processing.NDI.Lib.x64.dll`、`licenses/NDI/NDI License Agreement.pdf`、`licenses/NDI/Processing.NDI.Lib.Licenses.txt` を追加して作成します。作成するのは、NDI SDK/runtimeの再配布条件を確認し、EULAの要求をアプリ内表示、README/docs、Release notes、同梱ライセンス文書でカバーした場合だけです。NDI DLLはアプリフォルダに置き、Windows system pathへインストールしません。NDI Toolsは同梱しません。
 
