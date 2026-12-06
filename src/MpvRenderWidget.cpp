@@ -14,6 +14,7 @@
 #include <QOpenGLFunctions>
 #include <QRect>
 #include <QStandardPaths>
+#include <QSurfaceFormat>
 #include <QUrl>
 #include <QVector>
 
@@ -483,6 +484,19 @@ void MpvRenderWidget::setLooping(bool looping)
 void MpvRenderWidget::initializeGL()
 {
     m_glInitialized = true;
+    if (const QOpenGLContext* glContext = context()) {
+        const QSurfaceFormat format = glContext->format();
+        QString profile = QStringLiteral("no profile");
+        if (format.profile() == QSurfaceFormat::CoreProfile) {
+            profile = QStringLiteral("core profile");
+        } else if (format.profile() == QSurfaceFormat::CompatibilityProfile) {
+            profile = QStringLiteral("compatibility profile");
+        }
+        Logger::instance().info(QStringLiteral("OpenGL context for mpv render preview: %1.%2 (%3%4).")
+                                    .arg(format.majorVersion())
+                                    .arg(format.minorVersion())
+                                    .arg(profile, glContext->isOpenGLES() ? QStringLiteral(", OpenGL ES") : QString()));
+    }
     if (m_mpvInitialized) {
         ensureRenderContext();
     }

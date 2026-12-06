@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QStringList>
+#include <QSurfaceFormat>
 #include <QTextStream>
 
 #include <cstdio>
@@ -56,6 +57,18 @@ int main(int argc, char* argv[])
         QTextStream(stdout) << QCoreApplication::applicationVersion() << Qt::endl;
         return 0;
     }
+
+#if defined(Q_OS_MACOS)
+    // macOS gives a legacy OpenGL 2.1 context unless a core profile is
+    // requested. With 2.1, libmpv reports that the GLSL version is too old
+    // and falls back to bilinear scaling.
+    // This must be set before QApplication creates any OpenGL context.
+    QSurfaceFormat surfaceFormat = QSurfaceFormat::defaultFormat();
+    surfaceFormat.setRenderableType(QSurfaceFormat::OpenGL);
+    surfaceFormat.setVersion(3, 2);
+    surfaceFormat.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(surfaceFormat);
+#endif
 
     QApplication application(argc, argv);
     QApplication::setApplicationName(QStringLiteral("WebFrameBridge"));
