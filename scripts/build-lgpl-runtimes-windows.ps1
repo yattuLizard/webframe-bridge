@@ -295,13 +295,23 @@ rm -rf "$BUILD/mpv"
 # with a neutral prefix of "/" and install into $PREFIX with --destdir, the same
 # way FFmpeg uses --prefix=/ and DESTDIR. MSYS2_ARG_CONV_EXCL stops MSYS2 from
 # rewriting "/" into the local MSYS2 installation path.
+# Header assertions (for example in libplacebo) embed __FILE__ as a UTF-16 string.
+# Map the local MSYS2 and work directories to neutral names; CFLAGS are not part of
+# the option string that libmpv embeds.
+MSYS_ROOT_M="$(cygpath -m /)"
+MSYS_ROOT_M="${MSYS_ROOT_M%/}"
+WORK_M="$(cygpath -m "$WORK")"
+PREFIX_MAPS="-ffile-prefix-map=$MSYS_ROOT_M=/msys64 -ffile-prefix-map=$WORK_M=/build -ffile-prefix-map=$WORK=/build"
+export CFLAGS="${CFLAGS:-} $PREFIX_MAPS"
+export CXXFLAGS="${CXXFLAGS:-} $PREFIX_MAPS"
 MSYS2_ARG_CONV_EXCL='--prefix=' meson setup "$BUILD/mpv" "$SRC/mpv" --prefix=/ "${MPV_MESON_OPTIONS[@]}" 2>&1 | tee "$LOG/mpv-meson-setup.log"
 meson compile -C "$BUILD/mpv" 2>&1 | tee "$LOG/mpv-meson-compile.log"
 meson install -C "$BUILD/mpv" --destdir "$PREFIX" 2>&1 | tee "$LOG/mpv-meson-install.log"
 # The installed DLL still has debug information (with source paths); the package
 # script strips it. Check a stripped copy, which is what ships.
 strip -o "$BUILD/libmpv-2.stripped.dll" "$PREFIX/bin/libmpv-2.dll"
-if strings "$BUILD/libmpv-2.stripped.dll" | grep -F -i -e "$(cygpath -m "$WORK")" -e "$(cygpath -w "$WORK")" -e "$WORK" >/dev/null; then
+if { strings -a "$BUILD/libmpv-2.stripped.dll"; strings -a -el "$BUILD/libmpv-2.stripped.dll"; } |
+    grep -F -i -e "$WORK_M" -e "$(cygpath -w "$WORK")" -e "$WORK" -e "$MSYS_ROOT_M" -e "$(cygpath -w /)" >/dev/null; then
     echo "The stripped libmpv-2.dll still embeds the local build path." >&2
     exit 1
 fi
